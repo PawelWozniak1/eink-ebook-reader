@@ -13,8 +13,11 @@
 //  Czesci:
 //    "front"    – przednia ramka ze sciankami (drukuj przodem do stolu)
 //    "mid"      – plytka podporowa za panelem (0,8 mm)
-//    szybka     – pleksi przed matryca, docinasz sama (wymiar wypisuje echo)
+//    "listwa"   – z podswietleniem: listwa w lewym pasie, kladziona na plytke LGP i diody
+//    szybka     – pleksi przed matryca, docinasz sama (wymiar wypisuje echo);
+//                 z podswietleniem to plytka LGP 121 x 170, a w lewym pasie stoja diody
 //    "lid"      – tylna klapka z rantem, joystickiem i gniazdami na czesci
+//    "gorki"    – 4 narozniki wokol grzybka i SET/RST na plecach (drukuj osobno, wklej w gniazda w klapce)
 //    "all"      – podglad zlozenia z makietami czesci
 //    "exploded" – podglad rozlozony,  "layout" – rozmieszczenie czesci na klapce
 //    "closed"   – zamknieta obudowa
@@ -39,7 +42,7 @@ clr       = 0.3;   // luz wokol panelu
 fpc_gap   = 2.5;   // miejsce na zagiecie tasmy FPC (prawa strona)
 center_aa = true;  // obraz na srodku obudowy: dodatkowy pas z lewej rownowazy szersza ramke matrycy od strony FPC
 front_t   = 1.2;   // grubosc przodu (ramki)
-glass_t   = 1.0;   // szybka ochronna z pleksi przed matryca (0 = bez szybki)
+glass_t   = 2.0;   // szybka przed matryca: plytka LGP 2 mm (bez podswietlenia: pleksi 1 mm, 0 = bez szybki)
 glass_clr = 0.2;   // luz na grubosc szybki
 pocket_t  = 1.4;   // gniazdo na panel (panel 1,2 + luz)
 mid_t     = 0.8;   // plytka podporowa
@@ -52,6 +55,17 @@ fit       = 0.15;  // luz pasowania rantu klapki
 rim_t     = 1.2;   // grubosc rantu klapki
 win_margin= 0.4;   // okno troche wieksze niz obszar aktywny
 bevel     = 1.0;   // fazowanie okna od przodu
+
+/* [Podswietlenie (front light) — plytka LGP + diody boczne w lewym pasie] */
+frontlight = true;  // plytka LGP zamiast szybki, diody w lewym pasie obok niej
+lgp_w     = 121;    // plytka LGP (ZMIERZ po odbiorze), jak w hardware/frontlight/generuj_lgp.py
+lgp_h     = 170;
+led_pcb_t = 0.8;    // laminat paska z diodami, lezy na ramce
+led_t     = 0.6;    // wysokosc diody 3806 lezacej na pasku
+led_n     = 12;     // liczba diod na pasku
+stop_l    = 5;      // klocki na koncach kanalu: plytka opiera sie o nie, nie o diody
+led_gap   = 0.1;    // odstep czola diody od krawedzi plytki
+wire_slot = [1.8, 4];  // przelot na 2 przewody z kanalu diod do komory elektroniki
 
 /* [Czesci — wymiary zmierzone, widok od przodu] */
 esp_size = [27, 57];  esp_ant = 6;   // ESP32-S3 + modul wystajacy nad plytke
@@ -71,6 +85,17 @@ joy_hole  = 10.5;          // otwor na galke 8 mm + luz na przechylanie
 joy_btns  = [[8, 32], [19, 32]];  // SET i RST: 9 mm od gory plytki
 joy_knob_h = 9.2;          // wierzch galki nad plytka joysticka
 joy_out   = 1.5;           // ile galka ma wystawac ponad klapke
+
+/* [Narozniki wokol sterowania: 4 zaokraglone narozniki wokol grzybka i SET/RST, zeby odlozony czytnik nie wciskal joysticka] */
+arcs      = true;
+arc_h     = 2.2;           // wysokosc nad plecami (grzybek: joy_out)
+arc_w     = 2.8;           // szerokosc u podstawy
+arc_top   = 1.0;           // plaski wierzch
+arc_cr    = 1.5;           // promien zaokraglenia naroza od srodka (maly = prawie kat prosty)
+arc_leg   = 1.6;           // proste ramie za zaokragleniem; ramie od rogu = arc_cr + arc_leg + arc_w/2
+arc_m     = 0.7;           // odstep od otworu galki i latki nad SET/RST
+arc_sink  = 0.3;           // plytkie gniazdo w klapce w ksztalcie naroznika: trafia na miejsce i sie nie obraca
+
 joy_btn_h = 2.1;           // wierzch guzikow SET/RST nad plytka
 
 /* [Klawisze SET/RST w klapce: sprezynujace jezyczki z popychaczem] */
@@ -107,8 +132,10 @@ py = wall + clr;
 z_glass = front_t;                                         // szybka lezy na ramce
 z_pan = front_t + (glass_t > 0 ? glass_t + glass_clr : 0);  // panel za szybka
 z_mid = z_pan + pocket_t;
-// szybka wypelnia cale wnetrze obok pasa z lewej, wiec nie przesuwa sie na boki
-glass_size = [W - 2*wall - (pad > 0 ? pad - clr : 0) - 0.2, ih - 0.2];
+// szybka wypelnia cale wnetrze obok pasa z lewej, wiec nie przesuwa sie na boki;
+// plytka LGP wchodzi w pas az do kanalu z diodami (pas = strefa mieszania swiatla)
+glass_size = frontlight ? [lgp_w, lgp_h] : [W - 2*wall - (pad > 0 ? pad - clr : 0) - 0.2, ih - 0.2];
+led_ch = iw - glass_size[0] - 0.1;   // kanal na pasek z diodami miedzy lewa scianka a plytka
 z_cav = z_mid + mid_t;
 z_lid = z_cav + cav;
 T     = z_lid + back_t;
@@ -168,11 +195,23 @@ for (i = [0 : len(footprints) - 1]) {
       assert(!hit(footprints[i][2], footprints[j][2]), str(footprints[i][0], " nachodzi na ", footprints[j][0]));
 }
 assert(joy_stand + 1.6 + 1.5 < cav, "Joystick za gleboko: zmniejsz joy_stand albo zwieksz cav");
+
 key_pin = joy_stand - joy_btn_h - 0.2;   // dlugosc popychacza od spodu klapki do guzika
 assert(key_pin >= 0.3, "Guziki SET/RST za wysokie: zmniejsz joy_btn_h albo zwieksz joy_stand");
 echo(str("Popychacze SET/RST: ", key_pin, " mm"));
 echo(str("Wymiary zewnetrzne: ", W, " x ", H, " x ", T, " mm"));
-if (glass_t > 0) echo(str("Szybka do wyciecia: ", glass_size[0], " x ", glass_size[1], " x ", glass_t, " mm"));
+if (glass_t > 0) echo(str(frontlight ? "Plytka LGP: " : "Szybka do wyciecia: ", glass_size[0], " x ", glass_size[1], " x ", glass_t, " mm"));
+if (frontlight) {
+  assert(glass_t > 0 && pad > 0, "Podswietlenie wymaga plytki (glass_t) i lewego pasa (center_aa)");
+  assert(led_ch >= 3, str("Kanal na diody za waski (", led_ch, " mm): zmniejsz lgp_w"));
+  assert(wall + led_ch < px + aa_left - win_margin, "Plytka nie siega pod okno");
+  assert(led_pcb_t + led_t <= glass_t + glass_clr, "Pasek z diodami grubszy niz plytka");
+  assert((ih - 2*stop_l) / led_n <= 15, "Za duzy rozstaw diod: zwieksz led_n albo zmniejsz stop_l");
+  echo(str("Pasek z diodami: ", ih - 2*stop_l - 0.6, " mm dlugosci, max ", led_ch - led_gap - 0.2, " mm szerokosci, ", led_n,
+           " diod co ", (ih - 2*stop_l) / led_n, " mm"));
+  echo(str("Kanal na pasek z diodami: ", led_ch, " mm szerokosci, ", glass_t + glass_clr, " mm glebokosci; od diod do okna ",
+           px + aa_left - win_margin - wall - led_ch, " mm plytki pod ramka"));
+}
 
 // ---------- pomocnicze ----------
 // zewnetrzna bryla z zaokraglonymi krawedziami z przodu i z tylu
@@ -228,10 +267,36 @@ module locator(pos, size, h = 1.0, t = 0.8, c = 0.4, gap = 8) {
 }
 
 // ---------- PRZOD ----------
+wire_y = div_pos[1] + div_size[1]/2;   // przelot przewodow diod na wysokosci plytki z dzielnikami (tam jest tranzystor)
+
 module front() {
-  front_shell();
-  // pas z lewej obok matrycy: oparcie dla panelu i plytki podporowej
-  if (pad > 0) translate([wall - 0.01, wall - 0.01, front_t - 0.01]) cube([pad - clr + 0.01, ih + 0.02, z_cav - front_t + 0.01]);
+  difference() {
+    union() {
+      front_shell();
+      // pas z lewej obok matrycy: oparcie dla panelu i plytki podporowej.
+      // Z podswietleniem pas jest osobna listwa (lezy na plytce), bo nad plytka bylby nawis nie do druku.
+      if (pad > 0 && !frontlight) translate([wall - 0.01, wall - 0.01, front_t - 0.01]) cube([pad - clr + 0.01, ih + 0.02, z_cav - front_t + 0.01]);
+      // ograniczniki plytki na obu koncach kanalu: rosna z ramki, czolem rowno z krawedzia plytki
+      if (frontlight) for (y = [wall - 0.01, wall + ih - stop_l])
+        translate([wall - 0.01, y, front_t - 0.01]) cube([led_ch + 0.01, stop_l + 0.01, z_pan - front_t + 0.01]);
+    }
+  }
+}
+
+// listwa w lewym pasie (tylko z podswietleniem): kladziesz ja na plytke i pasek z diodami,
+// trzyma matryce na srodku, a od tylu dociska ja rant klapki
+module listwa() {
+  difference() {
+    translate([wall + 0.1, wall + 0.1, z_pan]) cube([pad - clr - 0.1, ih - 0.2, z_cav - z_pan]);
+    // wyciecie na 2 przewody z paska do komory, tuz za rantem klapki
+    translate([rim_in + 0.1, wire_y - wire_slot[1]/2, z_pan - 1]) cube([wire_slot[0], wire_slot[1], z_cav - z_pan + 2]);
+  }
+}
+
+module led_strip() {  // makieta: pasek laminatu na ramce, diody przy krawedzi plytki
+  l = ih - 2*stop_l;
+  translate([wall + 0.2, wall + stop_l + 0.3, front_t]) cube([led_ch - led_gap - 0.2, l - 0.6, led_pcb_t]);
+  for (i = [0 : led_n - 1]) translate([wall + led_ch - led_gap - 1, wall + stop_l + (i + 0.5)*l/led_n - 1.9, front_t + led_pcb_t]) cube([1, 3.8, led_t]);
 }
 
 module front_shell() {
@@ -264,11 +329,58 @@ module front_shell() {
 
 // ---------- PLYTKA PODPOROWA ----------
 module glass() {
-  translate([W - wall - 0.1 - glass_size[0], wall + 0.1, z_glass]) cube([glass_size[0], glass_size[1], glass_t]);
+  translate([W - wall - 0.1 - glass_size[0], wall + (ih - glass_size[1])/2, z_glass]) cube([glass_size[0], glass_size[1], glass_t]);
 }
 
 module mid() {
   translate([px + 0.1, py + 0.1, z_mid]) cube([panel_w - 0.2, panel_h - 0.2, mid_t]);
+}
+
+// ---------- NAROZNIKI WOKOL STEROWANIA ----------
+// Wnetrze: prostokat obejmujacy otwor galki i latke nad SET/RST. Kazdy naroznik to litera L:
+// krotkie proste ramie, male zaokraglenie, drugie ramie. Przekroj (symetryczny trapez) jest ten sam
+// wszedzie, a konce to ten sam przekroj obrocony o 180 stopni, wiec zaokraglenie przechodzi plynnie.
+arc_in = let(bx = [for (b = joy_btns) b[0]], by = [for (b = joy_btns) b[1]], lm = key_slot + 1.5,
+             x0 = min(joy_stem[0] - joy_hole/2, min(bx) - key_w/2 - lm), x1 = max(joy_stem[0] + joy_hole/2, max(bx) + key_w/2 + lm),
+             y0 = joy_stem[1] - joy_hole/2, y1 = max(by) + key_slot + 2.5 + 1.5)
+         [joy_pos[0] + x0 - arc_m, joy_pos[1] + y0 - arc_m, joy_pos[0] + x1 + arc_m, joy_pos[1] + y1 + arc_m];
+arc_rm  = arc_cr + arc_w/2;                       // promien osi naroznika
+arc_ht  = arc_h + arc_sink;                       // pelna wysokosc czesci (dol siedzi w gniezdzie)
+// [srodek luku, poczatek, koniec]
+arc_list = [
+  [[arc_in[0] + arc_cr, arc_in[1] + arc_cr], 180, 270], [[arc_in[2] - arc_cr, arc_in[1] + arc_cr], 270, 360],
+  [[arc_in[2] - arc_cr, arc_in[3] - arc_cr],   0,  90], [[arc_in[0] + arc_cr, arc_in[3] - arc_cr],  90, 180]];
+module arc_half() polygon([[0, 0], [arc_w/2, 0], [arc_top/2, arc_ht], [0, arc_ht]]);
+function dir(a) = [cos(a), sin(a)];
+// konce ramion: [punkt styku luku z ramieniem, kierunek ramienia]
+function arc_legs(a) = [[arc_rm * dir(a[1]), a[1] - 90], [arc_rm * dir(a[2]), a[2] + 90]];
+module arc_seg(l) rotate([90, 0, 90]) linear_extrude(l) polygon([[-arc_w/2, 0], [arc_w/2, 0], [arc_top/2, arc_ht], [-arc_top/2, arc_ht]]);
+module arc_body(a) translate(a[0]) {
+  rotate([0, 0, a[1]]) rotate_extrude(angle = a[2] - a[1], $fn = 60)
+    translate([arc_rm, 0]) { arc_half(); mirror([1, 0]) arc_half(); }
+  for (g = arc_legs(a)) {
+    translate(g[0]) rotate([0, 0, g[1]]) arc_seg(arc_leg + 0.01);
+    translate(g[0] + arc_leg * dir(g[1])) rotate([0, 0, g[1] - 90]) rotate_extrude(angle = 180, $fn = 48) arc_half();
+  }
+}
+// obrys naroznika z luzem: do gniazda w klapce
+module arc_outline(a, o) translate(a[0]) {
+  offset(r = arc_w/2 + o) polygon(concat([for (t = [a[1] : 2 : a[2]]) (arc_rm + 0.01) * dir(t)],
+                                         [for (t = [a[2] : -2 : a[1]]) (arc_rm - 0.01) * dir(t)]));
+  for (g = arc_legs(a)) hull() for (q = [g[0], g[0] + arc_leg * dir(g[1])]) translate(q) circle(r = arc_w/2 + o, $fn = 32);
+}
+// narozniki na swoim miejscu (dolem w gniazdach); drukuj plaska strona do stolu
+module arcs_part() translate([0, 0, T - arc_sink]) for (a = arc_list) arc_body(a);
+if (arcs) {
+  assert(arc_in[0] - arc_w >= back_round && arc_in[3] + arc_w <= H - back_round, "Narozniki wychodza na zaokraglenie plecow");
+  assert(arc_h > joy_out + 0.3, "Narozniki za niskie: musza byc wyzsze od grzybka");
+  // wewnetrzny luk naroznika nie moze wejsc na zaokraglony rog wyciecia pod latke nad SET/RST (r = 1,5)
+  // najdalej wysuniety w strone rogu punkt wyciecia musi lezec w srodku wewnetrznego luku naroznika
+  assert(abs(arc_cr - (arc_m + 1.5 - 1.5/sqrt(2))) * sqrt(2) <= arc_cr, "Zaokraglenie naroznikow wchodzi na wyciecie nad SET/RST: zmniejsz arc_cr");
+  echo(str("Narozniki: pole ", arc_in[2] - arc_in[0], " x ", arc_in[3] - arc_in[1], " mm, obrys ", arc_in[2] - arc_in[0] + 2*arc_w, " x ",
+           arc_in[3] - arc_in[1] + 2*arc_w, " mm, ", arc_h, " mm nad plecami (grzybek ", joy_out, ", luz ", arc_h - joy_out,
+           " mm), ramie ", arc_cr + arc_leg + arc_w/2, " mm od rogu, przerwy na bokach ",
+           arc_in[2] - arc_in[0] - 2*(arc_cr + arc_leg) - arc_w, " / ", arc_in[3] - arc_in[1] - 2*(arc_cr + arc_leg) - arc_w, " mm"));
 }
 
 // ---------- TYLNA KLAPKA ----------
@@ -302,6 +414,9 @@ module lid() {
         translate([0, 0, z_lid - joy_stand - 1.8]) cylinder(d = 2.4, h = 1.81);
       }
     }
+    // otworki na kolki oslony grzybka (slepe, od zewnatrz)
+    // otworki na kolki ramki sterowania (slepe, od zewnatrz)
+    if (arcs) for (a = arc_list) translate([0, 0, T - arc_sink]) linear_extrude(arc_sink + 1) arc_outline(a, 0.15);
     // otwory joysticka
     translate([joy_pos[0] + joy_stem[0], joy_pos[1] + joy_stem[1], z_lid - 1]) cylinder(d = joy_hole, h = back_t + 2, $fn = 48);
     // klawisze SET/RST: szczelina w ksztalcie U, zawias od strony grzybka
@@ -351,8 +466,10 @@ module real() translate([W, 0, 0]) mirror([1, 0, 0]) children();
 
 if (part == "front") real() front();
 else if (part == "mid") translate([0, 0, -z_mid]) mid();
+else if (part == "listwa") translate([0, 0, -z_pan]) listwa();
 else if (part == "lid") translate([0, H, T]) rotate([180, 0, 0]) real() lid(); // dnem do stolu
-else if (part == "all") real() { color("#555", 0.35) front(); if (glass_t > 0) color("lightblue", 0.5) glass(); color("tan") mid(); dummies(); color("#888") lid(); }
+else if (part == "gorki") translate([-arc_in[0], -arc_in[1], -(T - arc_sink)]) arcs_part();  // 4 narozniki, plaska strona do stolu
+else if (part == "all") real() { color("#555", 0.35) front(); if (glass_t > 0) color("lightblue", 0.5) glass(); if (frontlight) { color("gold") led_strip(); color("#666") listwa(); } color("tan") mid(); dummies(); color("#888") lid(); }
 // schemat ukladu we wspolrzednych z widoku od przodu (ogladany z gory, klapka przezroczysta)
 else if (part == "closed") real() {
   color("#4a4f55") front(); color("#5a6067") lid();
@@ -362,6 +479,7 @@ else if (part == "layout") { dummies(); color("#888", 0.25) lid(); }
 else real() {
   color("#555") front();
   if (glass_t > 0) color("lightblue", 0.6) translate([0, 0, 8]) glass();
+  if (frontlight) { color("gold") translate([0, 0, 8]) led_strip(); color("#666") translate([0, 0, 11]) listwa(); }
   color("tan") translate([0, 0, 15]) mid();
-  translate([0, 0, 30]) { color("#888") lid(); dummies(); }
+  translate([0, 0, 30]) { color("#888") lid(); dummies(); if (arcs) color("#333") arcs_part(); }
 }
