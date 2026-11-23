@@ -106,6 +106,21 @@ key_len   = 6.5;           // dlugosc od zawiasu (w strone grzybka) do konca
 key_slot  = 0.8;           // szczelina wokol klawisza
 leather_t = 0.5;           // zaglebienie na latke ze skory nad klawiszami (0 = bez)
 
+/* [Mocowanie klapki: haczyki u gory, sprezynujace zatrzaski po bokach, wkrety na dole] */
+// Klapke zakladasz pod katem: najpierw gora (haczyki wchodza w kieszenie w gornej sciance),
+// potem dociskasz dol (boczne zatrzaski klikaja) i wkrecasz 2 wkrety w dolnej sciance.
+hook_n    = 3;      // haczyki na gornym rancie
+hook_w    = 10;     // szerokosc haczyka
+hook_p    = 0.9;    // ile haczyk wystaje poza rant (w sciane wchodzi o fit mniej)
+hook_h    = 1.2;    // wysokosc haczyka; gorna (od plecow) sciana plaska = trzyma
+hook_z0   = 1.0;    // od wolnego konca rantu do haczyka
+snap_w    = 10;     // szerokosc sprezynujacego jezyczka w bocznym rancie
+snap_p    = 0.9;    // ile zaczep wystaje poza rant
+snap_t    = 0.9;    // grubosc jezyczka (rant 1,2 sciety od srodka, zeby sie uginal)
+snap_slot = 0.6;    // szczeliny po bokach jezyczka
+snap_l    = 8.5;    // dlugosc jezyczka od wolnego konca rantu
+snap_catch = 30;    // kat sciany trzymajacej od poziomu: maly = mocniej trzyma, ale da sie wyciagnac
+
 /* [Wkrety w dolnej sciance (jak w telefonie)] */
 screws    = true;
 screw_d   = 2.0;           // wkret samogwintujacy do plastiku M2 (np. 2 x 6 mm)
@@ -167,12 +182,13 @@ ports = [
   ["r", tp_pos[1] + tp_size[1]/2, usb_w, usb_tp_z]               // TP4056: ladowanie
 ];
 
-z_snap = z_cav + cav*0.65;
-snaps = [ // [sciana, poczatek wzdluz scianki]
-  ["l", 25], ["l", H/2 - 7], ["l", H - 39],
-  ["r", 25], ["r", hat_pos[1] + hat_size[1] + 2],
-  ["t", W/2 - 7]
+snaps = [ // boczne zatrzaski: [sciana, srodek wzdluz scianki]
+  ["l", 32], ["l", H/2], ["l", H - 32],
+  ["r", 32], ["r", hat_pos[1] + hat_size[1] + 9]
 ];
+hook_x = [for (i = [1 : hook_n]) W * i / (hook_n + 1)];   // haczyki u gory
+snap_z0 = z_cav + 0.5;                                     // poczatek skosu zaczepu
+snap_top = snap_z0 + snap_p + 0.6 + (snap_p - fit) * tan(snap_catch);  // strop kieszeni: dociska klapke
 
 // ---------- kontrola ukladu ----------
 function box(p, s, m = 0) = [p[0] - m, p[1] - m, p[0] + s[0] + m, p[1] + s[1] + m];
@@ -203,6 +219,11 @@ assert(joy_stand + 1.6 + 1.5 < cav, "Joystick za gleboko: zmniejsz joy_stand alb
 key_pin = joy_stand - joy_btn_h - 0.2;   // dlugosc popychacza od spodu klapki do guzika
 assert(key_pin >= 0.3, "Guziki SET/RST za wysokie: zmniejsz joy_btn_h albo zwieksz joy_stand");
 echo(str("Popychacze SET/RST: ", key_pin, " mm"));
+snap_strain = 1.5 * snap_t * snap_p / (snap_l * snap_l) * 100;
+assert(snap_strain < 2, str("Jezyczek zatrzasku za sztywny (", snap_strain, "% odksztalcenia): dluzszy, ciensze albo mniejszy zaczep"));
+assert(hook_p + 0.25 - fit < wall - 0.8, "Kieszen haczyka za gleboka: scianka bylaby za cienka");
+echo(str("Klapka: ", hook_n, " haczyki u gory (", hook_p - fit, " mm w scianie), ", len(snaps), " zatrzaskow po bokach (",
+         snap_p - fit, " mm, odksztalcenie ", snap_strain, "%), 2 wkrety na dole"));
 echo(str("Wymiary zewnetrzne: ", W, " x ", H, " x ", T, " mm"));
 if (glass_t > 0) echo(str(frontlight ? "Plytka LGP: " : "Szybka do wyciecia: ", glass_size[0], " x ", glass_size[1], " x ", glass_t, " mm"));
 if (frontlight) {
@@ -252,12 +273,35 @@ module port_cuts() {
 }
 
 // walec wzdluz scianki: grooves w ramce i garby na rancie
-module along(side, start, len, r, inset) {
-  if (side == "l") translate([inset, start, z_snap]) rotate([-90, 0, 0]) cylinder(r = r, h = len);
-  if (side == "r") translate([W - inset, start, z_snap]) rotate([-90, 0, 0]) cylinder(r = r, h = len);
-  if (side == "t") translate([start, H - inset, z_snap]) rotate([0, 90, 0]) cylinder(r = r, h = len);
-  if (side == "b") translate([start, inset, z_snap]) rotate([0, 90, 0]) cylinder(r = r, h = len);
+// uklad przy rancie: u wzdluz scianki (od c), v na zewnatrz od zewnetrznej powierzchni rantu, z jak w modelu
+module at_rim(side, c) {
+  m = side == "l" ? [[0, -1, 0, wall + fit], [1, 0, 0, c], [0, 0, 1, 0]]
+    : side == "r" ? [[0, 1, 0, W - wall - fit], [1, 0, 0, c], [0, 0, 1, 0]]
+    : side == "t" ? [[1, 0, 0, c], [0, 1, 0, H - wall - fit], [0, 0, 1, 0]]
+    :               [[1, 0, 0, c], [0, -1, 0, wall + fit], [0, 0, 1, 0]];
+  multmatrix(m) children();
 }
+module prof(w, pts) translate([-w/2, 0, 0]) rotate([90, 0, 90]) linear_extrude(w) polygon(pts);  // profil (v, z) wzdluz u
+module ubox(u0, u1, v0, v1, z0, z1) translate([u0, v0, z0]) cube([u1 - u0, v1 - v0, z1 - z0]);
+
+module hook() {  // na gornym rancie: skos od wolnego konca, plaska sciana od plecow trzyma klapke
+  za = z_cav + hook_z0;
+  prof(hook_w, [[-0.6, za], [0, za], [hook_p, za + 0.6], [hook_p, za + hook_h], [-0.6, za + hook_h]]);
+}
+module hook_pocket() {  // w gornej sciance; nizej luz na wchodzenie haczyka po luku
+  za = z_cav + hook_z0;
+  ubox(-hook_w/2 - 0.5, hook_w/2 + 0.5, -0.2, hook_p + 0.25, za - 0.5, za + hook_h + 0.1);
+}
+module snap_hook() {  // zaczep na koncu jezyczka: skos przy zakladaniu, stroma sciana przy zdejmowaniu
+  prof(snap_w - 1, [[-0.01, snap_z0], [snap_p, snap_z0 + snap_p], [snap_p, snap_z0 + snap_p + 0.6],
+                    [-0.01, snap_z0 + snap_p + 0.6 + snap_p * tan(snap_catch)]]);
+}
+module snap_cut() {  // szczeliny po bokach jezyczka i sciecie od srodka
+  for (s = [-1, 1]) translate([s * (snap_w/2 + snap_slot/2), 0, 0])
+    ubox(-snap_slot/2, snap_slot/2, -rim_t - 0.1, 0.1, z_cav - 1, z_cav + snap_l);
+  ubox(-snap_w/2, snap_w/2, -rim_t - 1, -snap_t, z_cav - 1, z_cav + snap_l);
+}
+module snap_pocket() ubox(-snap_w/2, snap_w/2, -0.2, snap_p + 0.2, snap_z0 - 0.2, snap_top);
 
 module locator(pos, size, h = 1.0, t = 0.8, c = 0.4, gap = 8) {
   difference() {
@@ -329,9 +373,9 @@ module front_shell() {
       translate([wx - bevel, wy - bevel, -0.01]) cube([ww + 2*bevel, wh + 2*bevel, 0.01]);
     }
     // rowki zatrzaskow
-    along("l", wall + 5, ih - 10, 0.65, wall);
-    along("r", wall + 5, ih - 10, 0.65, wall);
-    along("t", wall + 5, iw - 10, 0.65, wall);
+    // kieszenie na zatrzaski klapki
+    for (s = snaps) at_rim(s[0], s[1]) snap_pocket();
+    for (x = hook_x) at_rim("t", x) hook_pocket();
     port_cuts();
     // wkrety: otwor przelotowy i zaglebienie na leb
     if (screws) for (x = screw_x) translate([x, -1, screw_z]) rotate([-90, 0, 0]) {
@@ -415,7 +459,8 @@ module lid() {
       if (screws) for (x = screw_x)
         translate([x - boss[0]/2, wall + fit, z_lid - boss[2]]) cube([boss[0], rim_in - wall - fit + boss[1], boss[2] + 0.01]);
       // zatrzaski
-      for (s = snaps) along(s[0], s[1], 14, 0.6, wall + fit + 0.15);
+      for (s = snaps) at_rim(s[0], s[1]) snap_hook();
+      for (x = hook_x) at_rim("t", x) hook();
       // gniazda na czesci
       locator([esp_pos[0], esp_pos[1]], [esp_size[0], esp_size[1] + esp_ant]);
       locator(div_pos, div_size);
@@ -446,6 +491,8 @@ module lid() {
            max(bx) - min(bx) + key_w + 2*m, max(by) - min(by) + key_len + key_slot + 2.3,
            1.5, T - leather_t, T + 1);
     }
+    // sprezynujace jezyczki w bocznym rancie
+    for (s = snaps) at_rim(s[0], s[1]) snap_cut();
     // otwory USB
     port_cuts();
     // otwory na wkrety w klockach
