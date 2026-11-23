@@ -1,6 +1,6 @@
 # Podświetlenie ekranu: stan prac
 
-Ostatnia aktualizacja: 22.11.2026. Gałąź `podswietlenie-i-narozniki`.
+Ostatnia aktualizacja: 23.11.2026. Gałąź `podswietlenie-i-narozniki`.
 
 ## Jak to działa
 
@@ -27,8 +27,14 @@ Dlatego bierzemy **zwykłe diody 0805 świecące do góry**, a pasek z laminatu 
 w kanale, więc diody patrzą prosto w krawędź płytki. Diody lutujesz przy samej dolnej krawędzi
 paska, żeby wypadły na wysokości płytki. Rezystory idą nad diodami.
 
-**Model obudowy jeszcze tego nie uwzględnia** (zakłada leżący pasek z diodami bocznymi).
-Do zrobienia: wycięcie od spodu w listwie na górę stojącego paska, wymiary paska ok. 160 × 3 mm.
+Diody 0805 lutujesz **pionowo** (2 mm = grubość płytki), a rezystory **obok** nich, nie nad nimi.
+Rysunek z bliska: `hardware/frontlight/pasek_z_bliska.png`.
+
+Model obudowy (23.11) jest już dostosowany do stojącego paska 160 × 3 mm z laminatu 0,6 mm. Wzdłuż
+lewej ścianki jest **żeberko 1,9 mm drukowane razem z ramką**: pasek opiera się o nie plecami, więc
+diody stoją tuż przy krawędzi płytki i nie trzeba podkładać taśmy. W listwie jest wycięcie 1 mm
+na wystającą górę paska. Grubość laminatu i diody z lutem (`led_pcb_t`, `led_t`) zmierz i wpisz,
+bo od nich zależy szerokość żeberka.
 
 ## Zamówienia
 
@@ -69,7 +75,7 @@ wciśnięcie RST dalej zmienia czcionkę. Jasność jest zapamiętywana, świat�
 ## Następne kroki
 
 1. Zamówić części z tabeli (Botland + rezystory 68 Ω z innego miejsca).
-2. Przerobić model pod stojący pasek (wycięcie w listwie, wymiary paska).
+2. ~~Przerobić model pod stojący pasek~~ (zrobione 23.11: żeberko + wycięcie w listwie).
 3. Gdy przyjdą płytki: zmierzyć szerokość, wysokość i grubość, wpisać `lgp_w`, `lgp_h`, `glass_t`,
    wygenerować STL/3MF (obecne pliki do druku są nieaktualne).
 4. Złożyć pasek, najpierw jeden szczebel na próbę.

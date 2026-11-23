@@ -60,8 +60,10 @@ bevel     = 1.0;   // fazowanie okna od przodu
 frontlight = true;  // plytka LGP zamiast szybki, diody w lewym pasie obok niej
 lgp_w     = 121;    // plytka LGP (ZMIERZ po odbiorze), jak w hardware/frontlight/generuj_lgp.py
 lgp_h     = 170;
-led_pcb_t = 0.8;    // laminat paska z diodami, lezy na ramce
-led_t     = 0.6;    // wysokosc diody 3806 lezacej na pasku
+led_pcb_t = 0.6;    // laminat paska z diodami, pasek STOI pionowo w kanale (ZMIERZ)
+led_t     = 0.8;    // dioda 0805 przylutowana na plasko do paska, z lutem (ZMIERZ)
+strip_h   = 3.0;    // wysokosc paska: dioda 0805 pionowo (2 mm = grubosc plytki) + pas miedzi "+"
+strip_clr = 0.15;   // luz miedzy zeberkiem a paskiem
 led_n     = 12;     // liczba diod na pasku
 stop_l    = 5;      // klocki na koncach kanalu: plytka opiera sie o nie, nie o diody
 led_gap   = 0.1;    // odstep czola diody od krawedzi plytki
@@ -136,6 +138,8 @@ z_mid = z_pan + pocket_t;
 // plytka LGP wchodzi w pas az do kanalu z diodami (pas = strefa mieszania swiatla)
 glass_size = frontlight ? [lgp_w, lgp_h] : [W - 2*wall - (pad > 0 ? pad - clr : 0) - 0.2, ih - 0.2];
 led_ch = iw - glass_size[0] - 0.1;   // kanal na pasek z diodami miedzy lewa scianka a plytka
+rib_w = led_ch - led_gap - led_t - led_pcb_t - strip_clr;  // zeberko za paskiem: dopycha diody do plytki
+notch_h = front_t + strip_h + 0.2 - z_pan;                 // wyciecie w listwie na gore paska
 z_cav = z_mid + mid_t;
 z_lid = z_cav + cav;
 T     = z_lid + back_t;
@@ -205,10 +209,11 @@ if (frontlight) {
   assert(glass_t > 0 && pad > 0, "Podswietlenie wymaga plytki (glass_t) i lewego pasa (center_aa)");
   assert(led_ch >= 3, str("Kanal na diody za waski (", led_ch, " mm): zmniejsz lgp_w"));
   assert(wall + led_ch < px + aa_left - win_margin, "Plytka nie siega pod okno");
-  assert(led_pcb_t + led_t <= glass_t + glass_clr, "Pasek z diodami grubszy niz plytka");
+  assert(rib_w >= 0.8, str("Zeberko za paskiem za cienkie do druku (", rib_w, " mm): cienszy laminat albo wezsza plytka"));
+  assert(notch_h <= z_cav - z_pan - 0.8, "Pasek za wysoki: listwa nad nim bylaby za cienka");
   assert((ih - 2*stop_l) / led_n <= 15, "Za duzy rozstaw diod: zwieksz led_n albo zmniejsz stop_l");
-  echo(str("Pasek z diodami: ", ih - 2*stop_l - 0.6, " mm dlugosci, max ", led_ch - led_gap - 0.2, " mm szerokosci, ", led_n,
-           " diod co ", (ih - 2*stop_l) / led_n, " mm"));
+  echo(str("Pasek z diodami (stojacy): ", ih - 2*stop_l - 0.6, " x ", strip_h, " mm, laminat ", led_pcb_t, " mm, ", led_n,
+           " diod co ", (ih - 2*stop_l) / led_n, " mm; zeberko ", rib_w, " mm, wyciecie w listwie ", notch_h, " mm"));
   echo(str("Kanal na pasek z diodami: ", led_ch, " mm szerokosci, ", glass_t + glass_clr, " mm glebokosci; od diod do okna ",
            px + aa_left - win_margin - wall - led_ch, " mm plytki pod ramka"));
 }
@@ -279,6 +284,8 @@ module front() {
       // ograniczniki plytki na obu koncach kanalu: rosna z ramki, czolem rowno z krawedzia plytki
       if (frontlight) for (y = [wall - 0.01, wall + ih - stop_l])
         translate([wall - 0.01, y, front_t - 0.01]) cube([led_ch + 0.01, stop_l + 0.01, z_pan - front_t + 0.01]);
+      // zeberko wzdluz scianki: pasek opiera sie o nie plecami, wiec diody stoja tuz przy krawedzi plytki
+      if (frontlight) translate([wall - 0.01, wall - 0.01, front_t - 0.01]) cube([rib_w + 0.01, ih + 0.02, z_pan - front_t + 0.01]);
     }
   }
 }
@@ -290,13 +297,20 @@ module listwa() {
     translate([wall + 0.1, wall + 0.1, z_pan]) cube([pad - clr - 0.1, ih - 0.2, z_cav - z_pan]);
     // wyciecie na 2 przewody z paska do komory, tuz za rantem klapki
     translate([rim_in + 0.1, wire_y - wire_slot[1]/2, z_pan - 1]) cube([wire_slot[0], wire_slot[1], z_cav - z_pan + 2]);
+    // wyciecie od spodu na gore stojacego paska (wystaje ponad plytke)
+    translate([wall + rib_w - 0.05, wall + stop_l, z_pan - 1]) cube([led_ch - rib_w + 0.1, ih - 2*stop_l, notch_h + 1]);
   }
 }
 
-module led_strip() {  // makieta: pasek laminatu na ramce, diody przy krawedzi plytki
+module led_strip() {  // makieta: pasek stoi przy zeberku, diody 0805 pionowo przy krawedzi plytki
   l = ih - 2*stop_l;
-  translate([wall + 0.2, wall + stop_l + 0.3, front_t]) cube([led_ch - led_gap - 0.2, l - 0.6, led_pcb_t]);
-  for (i = [0 : led_n - 1]) translate([wall + led_ch - led_gap - 1, wall + stop_l + (i + 0.5)*l/led_n - 1.9, front_t + led_pcb_t]) cube([1, 3.8, led_t]);
+  x_lam = wall + rib_w + strip_clr;
+  translate([x_lam, wall + stop_l + 0.3, front_t]) cube([led_pcb_t, l - 0.6, strip_h]);
+  for (i = [0 : led_n - 1]) {
+    y = wall + stop_l + (i + 0.5)*l/led_n;
+    translate([x_lam + led_pcb_t, y - 0.625, front_t]) cube([led_t, 1.25, 2.0]);       // dioda
+    translate([x_lam + led_pcb_t, y + 1.0, front_t + 0.7]) cube([0.5, 2.0, 1.25]);   // rezystor
+  }
 }
 
 module front_shell() {
