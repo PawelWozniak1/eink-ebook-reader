@@ -480,7 +480,7 @@ module real() translate([W, 0, 0]) mirror([1, 0, 0]) children();
 
 if (part == "front") real() front();
 else if (part == "mid") translate([0, 0, -z_mid]) mid();
-else if (part == "listwa") translate([0, 0, -z_pan]) listwa();
+else if (part == "listwa") real() translate([0, 0, -z_pan]) listwa();  // real(): lustro jak w zlozeniu, inaczej przelot przewodow trafia na zla strone
 else if (part == "lid") translate([0, H, T]) rotate([180, 0, 0]) real() lid(); // dnem do stolu
 else if (part == "gorki") translate([-arc_in[0], -arc_in[1], -(T - arc_sink)]) arcs_part();  // 4 narozniki, plaska strona do stolu
 else if (part == "all") real() { color("#555", 0.35) front(); if (glass_t > 0) color("lightblue", 0.5) glass(); if (frontlight) { color("gold") led_strip(); color("#666") listwa(); } color("tan") mid(); dummies(); color("#888") lid(); }
