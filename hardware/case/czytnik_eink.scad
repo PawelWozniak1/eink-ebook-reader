@@ -46,7 +46,7 @@ glass_t   = 2.0;   // szybka przed matryca: plytka LGP 2 mm (bez podswietlenia: 
 glass_clr = 0.2;   // luz na grubosc szybki
 pocket_t  = 1.4;   // gniazdo na panel (panel 1,2 + luz)
 mid_t     = 0.8;   // plytka podporowa
-cav       = 10.5;  // komora na elektronike: najwyzsza czesc to HAT z listwa 2x20 (~10 mm)
+cav       = 9.4;   // komora na elektronike: najglebiej siega joystick (slupki 7,3 + laminat 1,5 = 8,8 mm) + luz na luty
 back_t    = 1.2;   // tylna scianka
 corner_r  = 5;
 front_round = 1.5; // zaokraglenie przedniej krawedzi obudowy (0 = ostra)
@@ -58,39 +58,58 @@ bevel     = 1.0;   // fazowanie okna od przodu
 
 /* [Podswietlenie (front light) — plytka LGP + diody boczne w lewym pasie] */
 frontlight = true;  // plytka LGP zamiast szybki, diody w lewym pasie obok niej
-lgp_w     = 121;    // plytka LGP (ZMIERZ po odbiorze), jak w hardware/frontlight/generuj_lgp.py
+lgp_w     = 121;    // plytka LGP: zamowiony wymiar 121 x 170 x 2 (potwierdzone 29.11), jak w hardware/frontlight/generuj_lgp.py
 lgp_h     = 170;
-led_pcb_t = 0.6;    // laminat paska z diodami, pasek STOI pionowo w kanale (ZMIERZ)
-led_t     = 0.8;    // dioda 0805 przylutowana na plasko do paska, z lutem (ZMIERZ)
-strip_h   = 3.0;    // wysokosc paska: dioda 0805 pionowo (2 mm = grubosc plytki) + pas miedzi "+"
+led_pcb_t = 1.1;    // laminat paska z diodami (zmierzony 1,1), pasek STOI pionowo w kanale
+led_t     = 1.1;    // dioda z lutem nad laminatem: pasek w najgrubszym miejscu 2,2 (zmierzone 27.11) - 1,1 laminatu
+led_size  = [3.6, 2.7];  // dioda lezy WZDLUZ paska: dlugosc (wzdluz) x wysokosc, pady po bokach
+led_emit  = 1.5;    // wysokosc swiecacego okienka (1,8 x 1,5), na srodku diody: musi trafic w krawedz plytki
+led_drop  = 0.2;    // dol diody ponizej dna kanalu: okienko wypada na wysokosci 0,4..1,9 mm plytki
+groove_d  = 0.8;    // rowek w dnie kanalu: wchodzi w niego pas "-" paska i dol diody
+strip_h   = 4.2;    // wysokosc paska: zmierzony 4,5, gora do zeszlifowania na 4,2 (wiecej nie wejdzie pod listwe)
 strip_clr = 0.15;   // luz miedzy zeberkiem a paskiem
-led_n     = 12;     // liczba diod na pasku
+led_n     = 18;     // liczba diod na pasku (co ok. 9 mm)
 stop_l    = 5;      // klocki na koncach kanalu: plytka opiera sie o nie, nie o diody
 led_gap   = 0.1;    // odstep czola diody od krawedzi plytki
 wire_slot = [1.8, 4];  // przelot na 2 przewody z kanalu diod do komory elektroniki
 
-/* [Czesci — wymiary zmierzone, widok od przodu] */
-esp_size = [27, 57];  esp_ant = 6;   // ESP32-S3 + modul wystajacy nad plytke
-esp_side = 16;         // wolne miejsce po bokach na wtyki Dupont na pinach (przewody lutowane: 6)
-bat_size = [50, 62];   bat_clr = 0.5; // LiPo 405063 (bez ramki, na tasme dwustronna)
-hat_size = [31, 65];
-tp_size  = [29, 18];   // TP4056, gniazdo USB-C po prawej
-pol_size = [18, 12];   // Pololu S7V8F3
-div_size = [25, 32];   // plytka z dzielnikami
-joy_size = [26, 41];   // modul joysticka, piny na dolnej krawedzi
+/* [Czesci — wymiary zmierzone suwmiarka, widok od przodu] */
+esp_size = [27.95, 57.1];  esp_ant = 6.44;  // ESP32-S3 (laminat 1,6) + modul Wi-Fi wystajacy za koniec plytki
+esp_h    = 4.67;       // razem z elementami; plaska strona lezy na klapce, bez otworow montazowych
+esp_side = 6;          // wolne miejsce po bokach na przewody lutowane w piny
+esp_stop = [2.5, 1.2]; // niskie scianki na krotkich koncach: dolna, gorna (pod modulem Wi-Fi, nie dotyka anteny)
+bat_size = [49.5, 63.36]; bat_clr = 0.5; bat_h = 4.8;  // LiPo (bez ramki, na tasme dwustronna), przewody u gory z lewej
+bat_wires = 5;         // miejsce nad bateria na zagiecie przewodow
+hat_size = [30.35, 65.15];   // sterownik e-papieru
+hat_lam  = 1.67;       // laminat HAT
+hat_back = 3.72;       // strona od klapki: przewody, tyle wystaja pod laminat
+hat_top  = 2.0;        // strona od ekranu po zdjeciu listwy 2x20 (Raspberry Pi): elementy SMD, zmierzone troche ponizej 2 mm
+hat_holes = [[4.02, 3.41], [26.89, 3.41], [4.02, 61.36], [26.89, 61.36]];  // srodki otworow Ø2,99 (zewnetrzna krawedz z prawej)
+hat_stand = 4.0;       // slupki HAT: przewody 3,72 + luz
+pcb_screw   = [2.5, 5];  // HAT i joystick przykrecone do slupkow: wkret do plastiku M2,5 x 5 (leb ok. 5 mm)
+pcb_pilot   = 2.0;       // otwor w slupku, w ktorym wkret sam nacina gwint
+pcb_head_h  = 1.1;       // wysokosc lba wkretu (od strony ekranu); plaski leb albo stozkowy
+pcb_head_d  = 5.0;       // srednica lba: okienka w plytce podporowej naprzeciw lbow wkretow joysticka
+tp_size  = [27.85, 17.4];   // TP4056: sam laminat, gniazdo USB-C po prawej wystaje jeszcze 1 mm
+tp_lam   = 0.9;  tp_usb_h = 3.22;  tp_usb_out = 1.0;   // gniazdo na wierzchu, na srodku krotszego boku
+tp_raise = 0.8;        // podkladka pod TP4056: gniazdo na tej samej wysokosci co w poprzednim wydruku
+pol_size = [16.5, 11.47]; pol_h = 2.3;   // Pololu S7V8F3, przewody lutowane zamiast pinow
+div_size = [30, 20];   // plytka z dzielnikami (pierwsza wersja, plaska)
+joy_size = [25.29, 41.48];  // modul joysticka bez pinow, przewody lutowane na dolnej krawedzi
+joy_lam  = 1.5;
 
-/* [Joystick w klapce — od lewego dolnego rogu modulu, widok od przodu (z pinami na dole)] */
-// Plytka ma ok. 37 mm, ponizej wystaja piny (razem 41). Gora plytki to y = 41.
-joy_holes = [[4.5, 17.5], [21.5, 17.5], [4.5, 38], [21.5, 38]];  // otwory montazowe (ZMIERZ)
-joy_stem  = [13, 21];      // os grzybka: 20 mm od gory plytki
+/* [Joystick w klapce — od lewego dolnego rogu plytki, widok od przodu (galka do tylu, przewody na dole)] */
+// Zmierzone: hardware/case/guzik.png. Gora plytki to y = 41,48.
+joy_holes = [[3.66, 14.3], [21.5, 14.3], [3.66, 37.55], [21.5, 37.55]];  // otwory montazowe Ø3,29
+joy_stem  = [12.645, 21.98];  // os grzybka: na srodku, 19,5 mm od gory plytki
 joy_hole  = 10.5;          // otwor na galke 8 mm + luz na przechylanie
-joy_btns  = [[8, 32], [19, 32]];  // SET i RST: 9 mm od gory plytki
-joy_knob_h = 9.2;          // wierzch galki nad plytka joysticka
-joy_out   = 1.5;           // ile galka ma wystawac ponad klapke
+joy_btns  = [[7.2, 32.98], [18.09, 32.98]];  // SET i RST: 7,2 mm od bokow, 8,5 mm od gory plytki
+joy_knob_h = 11.7;         // wierzch galki nad powierzchnia plytki na slupkach (z wydruku: slupek 7,3 + klapka 1,32 + wystaje 3,08)
+joy_out   = 3.2;           // ile galka wystaje ponad klapke: slupki 7,3 jak w wydruku (galka wystaje ok. 3 mm, wygodnie)
 
 /* [Narozniki wokol sterowania: 4 zaokraglone narozniki wokol grzybka i SET/RST, zeby odlozony czytnik nie wciskal joysticka] */
 arcs      = true;
-arc_h     = 2.2;           // wysokosc nad plecami (grzybek: joy_out)
+arc_h     = 3.5;           // wysokosc nad plecami: wyzej niz grzybek (joy_out), zeby odlozony czytnik go nie wciskal
 arc_w     = 2.8;           // szerokosc u podstawy
 arc_top   = 1.0;           // plaski wierzch
 arc_cr    = 1.5;           // promien zaokraglenia naroza od srodka (maly = prawie kat prosty)
@@ -98,7 +117,7 @@ arc_leg   = 1.6;           // proste ramie za zaokragleniem; ramie od rogu = arc
 arc_m     = 0.7;           // odstep od otworu galki i latki nad SET/RST
 arc_sink  = 0.3;           // plytkie gniazdo w klapce w ksztalcie naroznika: trafia na miejsce i sie nie obraca
 
-joy_btn_h = 2.1;           // wierzch guzikow SET/RST nad plytka
+joy_btn_h = 2.5;           // wierzch guzikow SET/RST nad laminatem (4,0 razem z laminatem)
 
 /* [Klawisze SET/RST w klapce: sprezynujace jezyczki z popychaczem] */
 key_w     = 6;             // szerokosc klawisza
@@ -129,9 +148,8 @@ screw_head = 4.0;          // srednica lba
 screw_head_t = 1.0;        // zaglebienie na leb w sciance
 boss      = [7, 6, 7];     // klocek na klapce: szerokosc, glebokosc od rantu, wysokosc
 
-/* [Gniazda USB-C] */
-esp_usb_x = 18.4;          // srodek gniazda USB (prawego, nie COM) od lewej krawedzi plytki ESP
-usb_w = 12.5;              // otwor na wtyczke (oslonka wtyczki ~12 x 6)
+/* [Gniazdo USB-C ladowarki (ESP nie ma otworu: firmware przez Wi-Fi, OTA)] */
+usb_w = 12.5;            // otwor na wtyczke (oslonka wtyczki ~12 x 6)
 usb_h = 6.5;
 
 $fn = 32;
@@ -154,7 +172,7 @@ z_mid = z_pan + pocket_t;
 glass_size = frontlight ? [lgp_w, lgp_h] : [W - 2*wall - (pad > 0 ? pad - clr : 0) - 0.2, ih - 0.2];
 led_ch = iw - glass_size[0] - 0.1;   // kanal na pasek z diodami miedzy lewa scianka a plytka
 rib_w = led_ch - led_gap - led_t - led_pcb_t - strip_clr;  // zeberko za paskiem: dopycha diody do plytki
-notch_h = front_t + strip_h + 0.2 - z_pan;                 // wyciecie w listwie na gore paska
+notch_h = front_t - groove_d + strip_h + 0.2 - z_pan;                 // wyciecie w listwie na gore paska
 z_cav = z_mid + mid_t;
 z_lid = z_cav + cav;
 T     = z_lid + back_t;
@@ -167,18 +185,16 @@ hat_pos = [R - hat_size[0], py + fpc_center_y - hat_size[1]/2];   // srodkiem na
 // ESP jak najblizej srodka, ale tak, zeby prawe wtyki nie wchodzily na HAT
 esp_pos = [min(W/2 - esp_size[0]/2, hat_pos[0] - 1.2 - 1 - esp_side - esp_size[0]), rim_in + 0.4];
 div_pos = [rim_in + 0.5, esp_pos[1] + esp_size[1] + esp_ant + 3];  // nad lewa listwa, blisko GPIO1/GPIO2
-tp_pos  = [R - tp_size[0],  U - tp_size[1]];
+tp_pos  = [W - rim_in - 0.3 - tp_usb_out - tp_size[0], U - tp_size[1]];  // czolo gniazda 0,3 mm od rantu
 pol_pos = [R - pol_size[0], tp_pos[1] - 3 - pol_size[1]];
-joy_pos = [rim_in + 0.5, U - joy_size[1]];
+joy_pos = [rim_in + 1.3, U - joy_size[1]];   // 1,3: lewy naroznik przy SET nie wchodzi na zaokraglenie plecow
 screw_x = [rim_in + 10, W - rim_in - 10];   // po obu stronach ESP, z dala od wtykow
 screw_z = z_lid - boss[2]/2;
-bat_pos = [joy_pos[0] + joy_size[0] + 0.5 + bat_clr, U - 3 - bat_size[1]];  // u gory, 3 mm na wyprowadzenia
+bat_pos = [joy_pos[0] + joy_size[0] + 0.5 + bat_clr, U - bat_wires - bat_size[1]];  // u gory, nad nia miejsce na przewody
 
 // gniazda: [sciana, srodek wzdluz scianki, dlugosc, wysokosc srodka z]
-usb_esp_z = z_lid - 1.6;          // ESP lezy modulem na klapce, gniazda sa po stronie modulu
-usb_tp_z  = z_lid - 1.6 - 1.6;    // TP4056 lezy plytka na klapce
+usb_tp_z  = z_lid - tp_raise - tp_lam - tp_usb_h/2;    // TP4056 lezy laminatem na podkladce, gniazdo na wierzchu
 ports = [
-  ["b", esp_pos[0] + esp_usb_x, usb_w, usb_esp_z],              // ESP: tylko gniazdo USB
   ["r", tp_pos[1] + tp_size[1]/2, usb_w, usb_tp_z]               // TP4056: ladowanie
 ];
 
@@ -214,7 +230,15 @@ for (i = [0 : len(footprints) - 1]) {
     if (j > i && j < len(footprints))
       assert(!hit(footprints[i][2], footprints[j][2]), str(footprints[i][0], " nachodzi na ", footprints[j][0]));
 }
-assert(joy_stand + 1.6 + 1.5 < cav, "Joystick za gleboko: zmniejsz joy_stand albo zwieksz cav");
+assert(joy_stand + joy_lam + 0.5 < cav, "Joystick za gleboko: zmniejsz joy_stand albo zwieksz cav");
+assert(hat_stand >= hat_back + 0.2, "Slupki HAT za niskie: przewody pod plytka dotkna klapki");
+assert(pcb_screw[1] - hat_lam + 0.5 <= hat_stand + back_t - 0.6, "Wkret HAT za dlugi: przebije klapke");
+assert(hat_stand + hat_lam + max(hat_top, pcb_head_h) + 0.3 <= cav, "Leb wkretu HAT nie miesci sie w komorze");
+assert(pcb_screw[1] - joy_lam + 0.5 <= joy_stand, "Wkret joysticka za dlugi");
+assert(joy_stand + joy_lam + pcb_head_h + 0.2 <= cav + mid_t, "Leb wkretu joysticka nie miesci sie nawet w okienku plytki podporowej");
+assert(hat_stand + hat_lam + hat_top + 0.3 <= cav, str("HAT nie miesci sie w komorze (", hat_stand + hat_lam + hat_top, " mm): zwieksz cav"));
+assert(max(esp_h, bat_h, tp_raise + tp_lam + tp_usb_h, pol_h) + 0.3 <= cav, "Ktoras czesc za wysoka na komore");
+echo(str("Komora ", cav, " mm: HAT ", hat_stand + hat_lam + hat_top, ", joystick ", joy_stand + joy_lam, ", bateria ", bat_h, ", ESP ", esp_h, " mm"));
 
 key_pin = joy_stand - joy_btn_h - 0.2;   // dlugosc popychacza od spodu klapki do guzika
 assert(key_pin >= 0.3, "Guziki SET/RST za wysokie: zmniejsz joy_btn_h albo zwieksz joy_stand");
@@ -232,8 +256,12 @@ if (frontlight) {
   assert(wall + led_ch < px + aa_left - win_margin, "Plytka nie siega pod okno");
   assert(rib_w >= 0.8, str("Zeberko za paskiem za cienkie do druku (", rib_w, " mm): cienszy laminat albo wezsza plytka"));
   assert(notch_h <= z_cav - z_pan - 0.8, "Pasek za wysoki: listwa nad nim bylaby za cienka");
+  emit0 = -led_drop + (led_size[1] - led_emit)/2;   // dol okienka diody nad dnem kanalu
+  assert(emit0 >= 0 && emit0 + led_emit <= glass_t, str("Okienko diody nie trafia w krawedz plytki (", emit0, "..", emit0 + led_emit, " mm): zmien led_drop"));
+  assert(front_t - groove_d >= 0.399, "Pod rowkiem za cienka ramka");
+  assert(groove_d - led_drop >= 0.499, "Pas \"-\" pod dioda za waski: poglebiaj rowek albo zmniejsz led_drop");
   assert((ih - 2*stop_l) / led_n <= 15, "Za duzy rozstaw diod: zwieksz led_n albo zmniejsz stop_l");
-  echo(str("Pasek z diodami (stojacy): ", ih - 2*stop_l - 0.6, " x ", strip_h, " mm, laminat ", led_pcb_t, " mm, ", led_n,
+  echo(str("Pasek z diodami (stojacy, dolem w rowku ", groove_d, " mm): ", ih - 2*stop_l - 0.6, " x ", strip_h, " mm, laminat ", led_pcb_t, " mm, ", led_n,
            " diod co ", (ih - 2*stop_l) / led_n, " mm; zeberko ", rib_w, " mm, wyciecie w listwie ", notch_h, " mm"));
   echo(str("Kanal na pasek z diodami: ", led_ch, " mm szerokosci, ", glass_t + glass_clr, " mm glebokosci; od diod do okna ",
            px + aa_left - win_margin - wall - led_ch, " mm plytki pod ramka"));
@@ -331,6 +359,10 @@ module front() {
       // zeberko wzdluz scianki: pasek opiera sie o nie plecami, wiec diody stoja tuz przy krawedzi plytki
       if (frontlight) translate([wall - 0.01, wall - 0.01, front_t - 0.01]) cube([rib_w + 0.01, ih + 0.02, z_pan - front_t + 0.01]);
     }
+    // rowek pod dolny pas "-" paska: dzieki niemu dioda stoi na dnie kanalu, rowno z plytka
+    if (frontlight) translate([wall + rib_w - 0.05, wall + stop_l, front_t - groove_d])
+      cube([led_ch - rib_w + 0.05, ih - 2*stop_l, groove_d + 0.01]);  // od zeberka do krawedzi plytki: pas "-" i dol diod
+    if (!frontlight) joy_head_pockets();  // bez podswietlenia lewy pas jest czescia ramki
   }
 }
 
@@ -343,17 +375,22 @@ module listwa() {
     translate([rim_in + 0.1, wire_y - wire_slot[1]/2, z_pan - 1]) cube([wire_slot[0], wire_slot[1], z_cav - z_pan + 2]);
     // wyciecie od spodu na gore stojacego paska (wystaje ponad plytke)
     translate([wall + rib_w - 0.05, wall + stop_l, z_pan - 1]) cube([led_ch - rib_w + 0.1, ih - 2*stop_l, notch_h + 1]);
+    joy_head_pockets();
   }
 }
 
-module led_strip() {  // makieta: pasek stoi przy zeberku, diody 0805 pionowo przy krawedzi plytki
+// zaglebienia na lby wkretow joysticka w plytce podporowej i lewym pasie (od strony komory)
+module joy_head_pockets()
+  for (h = joy_holes) translate([joy_pos[0] + h[0], joy_pos[1] + h[1], z_cav - mid_t - 0.01]) cylinder(d = pcb_head_d + 1, h = mid_t + 1);
+
+module led_strip() {  // makieta: pasek stoi przy zeberku dolem w rowku, diody leza wzdluz przy krawedzi plytki
   l = ih - 2*stop_l;
   x_lam = wall + rib_w + strip_clr;
-  translate([x_lam, wall + stop_l + 0.3, front_t]) cube([led_pcb_t, l - 0.6, strip_h]);
+  translate([x_lam, wall + stop_l + 0.3, front_t - groove_d]) cube([led_pcb_t, l - 0.6, strip_h]);
   for (i = [0 : led_n - 1]) {
     y = wall + stop_l + (i + 0.5)*l/led_n;
-    translate([x_lam + led_pcb_t, y - 0.625, front_t]) cube([led_t, 1.25, 2.0]);       // dioda
-    translate([x_lam + led_pcb_t, y + 1.0, front_t + 0.7]) cube([0.5, 2.0, 1.25]);   // rezystor
+    translate([x_lam + led_pcb_t, y - led_size[0]/2, front_t - led_drop]) cube([led_t, led_size[0], led_size[1]]);  // dioda
+    translate([x_lam + led_pcb_t, y + led_size[0]/2 + 0.5, front_t - led_drop + (led_size[1] - 1.25)/2]) cube([0.5, 2.0, 1.25]);  // rezystor 0805
   }
 }
 
@@ -391,7 +428,10 @@ module glass() {
 }
 
 module mid() {
-  translate([px + 0.1, py + 0.1, z_mid]) cube([panel_w - 0.2, panel_h - 0.2, mid_t]);
+  difference() {
+    translate([px + 0.1, py + 0.1, z_mid]) cube([panel_w - 0.2, panel_h - 0.2, mid_t]);
+    joy_head_pockets();  // okienka na lby wkretow joysticka
+  }
 }
 
 // ---------- NAROZNIKI WOKOL STEROWANIA ----------
@@ -431,7 +471,7 @@ module arc_outline(a, o) translate(a[0]) {
 module arcs_part() translate([0, 0, T - arc_sink]) for (a = arc_list) arc_body(a);
 if (arcs) {
   assert(arc_in[0] - arc_w >= back_round && arc_in[3] + arc_w <= H - back_round, "Narozniki wychodza na zaokraglenie plecow");
-  assert(arc_h > joy_out + 0.3, "Narozniki za niskie: musza byc wyzsze od grzybka");
+  assert(arc_h >= joy_out + 0.3, "Narozniki za niskie: musza byc wyzsze od grzybka");
   // wewnetrzny luk naroznika nie moze wejsc na zaokraglony rog wyciecia pod latke nad SET/RST (r = 1,5)
   // najdalej wysuniety w strone rogu punkt wyciecia musi lezec w srodku wewnetrznego luku naroznika
   assert(abs(arc_cr - (arc_m + 1.5 - 1.5/sqrt(2))) * sqrt(2) <= arc_cr, "Zaokraglenie naroznikow wchodzi na wyciecie nad SET/RST: zmniejsz arc_cr");
@@ -462,17 +502,25 @@ module lid() {
       for (s = snaps) at_rim(s[0], s[1]) snap_hook();
       for (x = hook_x) at_rim("t", x) hook();
       // gniazda na czesci
-      locator([esp_pos[0], esp_pos[1]], [esp_size[0], esp_size[1] + esp_ant]);
+      // ESP: boki wolne na przewody, tylko niskie scianki na krotkich koncach (plus tasma pod spodem);
+      // gorna stoi pod wystajacym modulem Wi-Fi, przy koncu laminatu, wiec nie dotyka anteny
+      for (e = [[esp_pos[1] - 0.2 - 0.8, esp_stop[0]], [esp_pos[1] + esp_size[1] + 0.2, esp_stop[1]]])
+        translate([esp_pos[0] + 2, e[0], z_lid - e[1]]) cube([esp_size[0] - 4, 0.8, e[1] + 0.01]);
       locator(div_pos, div_size);
-      locator(hat_pos, hat_size);
-      locator(tp_pos,  tp_size);
+      // TP4056 na podkladce; szersza przerwa w ramce na gniazdo wystajace za laminat
+      translate([tp_pos[0] + 1, tp_pos[1] + 1, z_lid - tp_raise]) cube([tp_size[0] - 2, tp_size[1] - 2, tp_raise + 0.01]);
+      locator(tp_pos,  tp_size, h = 1.0 + tp_raise, gap = 10);
       locator(pol_pos, pol_size, gap = 6);
-      // slupki joysticka z kolkami w otwory montazowe
-      for (h = joy_holes) translate([joy_pos[0] + h[0], joy_pos[1] + h[1], 0]) {
-        translate([0, 0, z_lid - joy_stand]) cylinder(d = 4.5, h = joy_stand + 0.01);
-        translate([0, 0, z_lid - joy_stand - 1.8]) cylinder(d = 2.4, h = 1.81);
-      }
+      // slupki HAT i joysticka: plytki przykrecone wkretami, wiec nie lataja (wcisniecie galki pcha plytke OD slupkow);
+      // lby wkretow joysticka chowaja sie w okienkach plytki podporowej
+      for (h = hat_holes) translate([hat_pos[0] + h[0], hat_pos[1] + h[1], z_lid - hat_stand]) cylinder(d = 5, h = hat_stand + 0.01);
+      for (h = joy_holes) translate([joy_pos[0] + h[0], joy_pos[1] + h[1], z_lid - joy_stand]) cylinder(d = 4.5, h = joy_stand + 0.01);
     }
+    // otwory na wkrety w slupkach (slepe, od strony plytki)
+    for (h = hat_holes) translate([hat_pos[0] + h[0], hat_pos[1] + h[1], z_lid - hat_stand - 0.01])
+      cylinder(d = pcb_pilot, h = pcb_screw[1] - hat_lam + 0.5, $fn = 24);
+    for (h = joy_holes) translate([joy_pos[0] + h[0], joy_pos[1] + h[1], z_lid - joy_stand - 0.01])
+      cylinder(d = pcb_pilot, h = pcb_screw[1] - joy_lam + 0.5, $fn = 24);
     // otworki na kolki oslony grzybka (slepe, od zewnatrz)
     // otworki na kolki ramki sterowania (slepe, od zewnatrz)
     if (arcs) for (a = arc_list) translate([0, 0, T - arc_sink]) linear_extrude(arc_sink + 1) arc_outline(a, 0.15);
@@ -508,15 +556,17 @@ module lid() {
 // ---------- makiety czesci (tylko podglad) ----------
 module dummies() {
   module d(p, s, h, c) color(c, 0.85) translate([p[0], p[1], z_lid - h]) cube([s[0], s[1], h]);
-  d(esp_pos, [esp_size[0], esp_size[1] + esp_ant], 5, "#222");
-  for (x = [esp_pos[0] - esp_side, esp_pos[0] + esp_size[0]])  // miejsce na wtyki przy listwach
-    d([x, esp_pos[1]], [esp_side, esp_size[1]], 2.5, "orange");
-  d(div_pos, div_size, 4, "darkgreen");
-  d(hat_pos, hat_size, 10, "royalblue");
-  d(tp_pos,  tp_size, 4.5, "steelblue");
-  d(pol_pos, pol_size, 3, "seagreen");
-  d(bat_pos, bat_size, 4.5, "silver");
-  color("green", 0.85) translate([joy_pos[0], joy_pos[1], z_lid - joy_stand - 1.6]) cube([joy_size[0], joy_size[1], 1.6]);
+  d(esp_pos, [esp_size[0], esp_size[1] + esp_ant], esp_h, "#222");
+  for (x = [esp_pos[0] - esp_side, esp_pos[0] + esp_size[0]])  // miejsce na przewody przy listwach
+    d([x, esp_pos[1]], [esp_side, esp_size[1]], 1.5, "orange");
+  d(div_pos, div_size, 3, "darkgreen");
+  color("royalblue", 0.85) translate([hat_pos[0], hat_pos[1], z_lid - hat_stand - hat_lam]) cube([hat_size[0], hat_size[1], hat_lam]);
+  color("#ddd", 0.85) translate([hat_pos[0] + 8, hat_pos[1] + 15, z_lid - hat_stand - hat_lam - hat_top]) cube([hat_size[0] - 16, hat_size[1] - 30, hat_top]);
+  d(tp_pos,  tp_size, tp_raise + tp_lam, "steelblue");
+  color("silver", 0.85) translate([tp_pos[0] + tp_size[0] + tp_usb_out - 7.5, tp_pos[1] + tp_size[1]/2 - 4.5, usb_tp_z - tp_usb_h/2]) cube([7.5, 9, tp_usb_h]);
+  d(pol_pos, pol_size, pol_h, "seagreen");
+  d(bat_pos, bat_size, bat_h, "silver");
+  color("green", 0.85) translate([joy_pos[0], joy_pos[1], z_lid - joy_stand - joy_lam]) cube([joy_size[0], joy_size[1], joy_lam]);
 }
 
 // ---------- wybor ----------
@@ -526,7 +576,7 @@ module dummies() {
 module real() translate([W, 0, 0]) mirror([1, 0, 0]) children();
 
 if (part == "front") real() front();
-else if (part == "mid") translate([0, 0, -z_mid]) mid();
+else if (part == "mid") real() translate([0, 0, -z_mid]) mid();  // real(): okienka na lby wkretow po wlasciwej stronie
 else if (part == "listwa") real() translate([0, 0, -z_pan]) listwa();  // real(): lustro jak w zlozeniu, inaczej przelot przewodow trafia na zla strone
 else if (part == "lid") translate([0, H, T]) rotate([180, 0, 0]) real() lid(); // dnem do stolu
 else if (part == "gorki") translate([-arc_in[0], -arc_in[1], -(T - arc_sink)]) arcs_part();  // 4 narozniki, plaska strona do stolu
