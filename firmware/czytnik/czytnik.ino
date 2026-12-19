@@ -586,8 +586,8 @@ uint32_t ulozStrone(uint32_t start, bool rysuj) {
     uint32_t powrot = kontynuacja ? p : poczatekLinii;
     if (!kontynuacja) p = tresc;
 
-    // każdy rozdział od nowej strony
-    if (typ == T_KSIEGA && !pierwszaNaStronie) return powrot;
+    // każdy rozdział od nowej strony (ale dalsza część zawiniętego, długiego tytułu - na tej samej)
+    if (typ == T_KSIEGA && !pierwszaNaStronie && !kontynuacja) return powrot;
 
     // pusta linia = odstęp (na górze strony pomijany)
     if (koniecLinii == tresc) {
