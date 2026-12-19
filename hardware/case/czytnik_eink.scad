@@ -94,7 +94,8 @@ tp_size  = [27.85, 17.4];   // TP4056: sam laminat, gniazdo USB-C po prawej wyst
 tp_lam   = 0.9;  tp_usb_h = 3.22;  tp_usb_out = 1.0;   // gniazdo na wierzchu, na srodku krotszego boku
 tp_raise = 0.8;        // podkladka pod TP4056: gniazdo na tej samej wysokosci co w poprzednim wydruku
 pol_size = [16.5, 11.47]; pol_h = 2.3;   // Pololu S7V8F3, przewody lutowane zamiast pinow
-div_size = [30, 20];   // plytka z dzielnikami (pierwsza wersja, plaska)
+div_size = [20, 30];   // plytka z dzielnikami (wersja 2, 8 x 11 oczek = 20,3 x 27,9) stoi pionowo, dluzszym bokiem w gore
+div_gap  = 26.6;       // od dolnej krawedzi joysticka do gornej krawedzi plytki (zmierzone)
 joy_size = [25.29, 41.48];  // modul joysticka bez pinow, przewody lutowane na dolnej krawedzi
 joy_lam  = 1.5;
 
@@ -184,10 +185,10 @@ U = H - rim_in - 0.5;            // gorna granica
 hat_pos = [R - hat_size[0], py + fpc_center_y - hat_size[1]/2];   // srodkiem na wysokosci FPC
 // ESP jak najblizej srodka, ale tak, zeby prawe wtyki nie wchodzily na HAT
 esp_pos = [min(W/2 - esp_size[0]/2, hat_pos[0] - 1.2 - 1 - esp_side - esp_size[0]), rim_in + 0.4];
-div_pos = [rim_in + 0.5, esp_pos[1] + esp_size[1] + esp_ant + 3];  // nad lewa listwa, blisko GPIO1/GPIO2
 tp_pos  = [W - rim_in - 0.3 - tp_usb_out - tp_size[0], U - tp_size[1]];  // czolo gniazda 0,3 mm od rantu
 pol_pos = [R - pol_size[0], tp_pos[1] - 3 - pol_size[1]];
 joy_pos = [rim_in + 1.3, U - joy_size[1]];   // 1,3: lewy naroznik przy SET nie wchodzi na zaokraglenie plecow
+div_pos = [rim_in + 0.5, joy_pos[1] - div_gap - div_size[1]];  // przy lewej scianie, pod joystickiem
 screw_x = [rim_in + 10, W - rim_in - 10];   // po obu stronach ESP, z dala od wtykow
 screw_z = z_lid - boss[2]/2;
 bat_pos = [joy_pos[0] + joy_size[0] + 0.5 + bat_clr, U - bat_wires - bat_size[1]];  // u gory, nad nia miejsce na przewody
@@ -344,7 +345,8 @@ module locator(pos, size, h = 1.0, t = 0.8, c = 0.4, gap = 8) {
 }
 
 // ---------- PRZOD ----------
-wire_y = div_pos[1] + div_size[1]/2;   // przelot przewodow diod na wysokosci plytki z dzielnikami (tam jest tranzystor)
+wire_y = 80.29;   // przelot przewodow diod: staly, przewody sa juz przylutowane w polowie paska (dawny srodek plytki dzielnika)
+assert(wire_y > div_pos[1] && wire_y < div_pos[1] + div_size[1], "Przelot przewodow diod nie trafia na plytke dzielnika");
 
 module front() {
   difference() {
@@ -371,8 +373,9 @@ module front() {
 module listwa() {
   difference() {
     translate([wall + 0.1, wall + 0.1, z_pan]) cube([pad - clr - 0.1, ih - 0.2, z_cav - z_pan]);
-    // wyciecie na 2 przewody z paska do komory, tuz za rantem klapki
-    translate([rim_in + 0.1, wire_y - wire_slot[1]/2, z_pan - 1]) cube([wire_slot[0], wire_slot[1], z_cav - z_pan + 2]);
+    // wyciecie na 2 przewody z paska do komory, tuz za rantem klapki; otwarte od strony scianki,
+    // zeby przylutowane juz przewody wsunac z boku (po wlozeniu listwy scianka zamyka wyciecie)
+    translate([wall - 0.5, wire_y - wire_slot[1]/2, z_pan - 1]) cube([rim_in + 0.1 + wire_slot[0] - wall + 0.5, wire_slot[1], z_cav - z_pan + 2]);
     // wyciecie od spodu na gore stojacego paska (wystaje ponad plytke)
     translate([wall + rib_w - 0.05, wall + stop_l, z_pan - 1]) cube([led_ch - rib_w + 0.1, ih - 2*stop_l, notch_h + 1]);
     joy_head_pockets();
