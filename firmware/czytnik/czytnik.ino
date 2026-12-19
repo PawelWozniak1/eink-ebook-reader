@@ -9,6 +9,7 @@
 //   MID przytrzymany - wyczyść ekran i uśpij (potem można odłączyć zasilanie)
 //   SET    - spis treści
 //   RST    - wielkość czcionki (mała / średnia / duża / bardzo duża)
+//   RST przytrzymany (na każdym ekranie) - podświetlenie: wył. / 25% / 50% / 100%
 //
 // W spisie treści:
 //   UP/DWN - wybór rozdziału
@@ -20,8 +21,13 @@
 //   MID/RHT - otwórz książkę (ostatnia pozycja: tryb WiFi)
 //   LFT    - wróć do ostatnio czytanej
 //
+// Przytrzymanie UP/DWN (dłużej niż POWTARZAJ_PO) powtarza ruch: w menu i spisie kursor
+// jedzie dalej (do końca listy, bez zawijania), w książce strony lecą coraz szybciej
+// (po 1, potem po 5 i po 10). Przytrzymane LFT/RHT w książce skacze po kolejnych rozdziałach.
+//
 // Po USPIJ_PO bez naciskania przycisków czytnik sam czyści ekran i zasypia.
 // MID budzi go i otwiera książkę w tym samym miejscu.
+// Podświetlenie w czasie snu jest zgaszone, po obudzeniu wraca ostatnia jasność.
 //
 // Książki są plikami w pamięci flash (LittleFS, katalog /k). Wgrywa się je przez WiFi:
 // w menu wybierz "Wgraj książki (WiFi)" i otwórz w przeglądarce adres pokazany na ekranie.
@@ -44,20 +50,32 @@
 GxEPD2_BW<GxEPD2_750_GDEY075T7, GxEPD2_750_GDEY075T7::HEIGHT> display(
   GxEPD2_750_GDEY075T7(/*CS=*/ 8, /*DC=*/ 9, /*RST=*/ 10, /*BUSY=*/ 4)
 );
-const char* WERSJA = "6 (bateria)";  // pokazywana w trybie WiFi i na stronie
+const char* WERSJA = "9 (EPUB i MOBI)";  // pokazywana w trybie WiFi i na stronie
 
 U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences pamiec;
 
 // --- przyciski ---
 enum { GORA, DOL, LEWO, PRAWO, SRODEK, SET_, RST_, ILE_PRZYCISKOW };
-// Joystick siedzi w klapce do góry nogami: pad UP (GPIO5) to fizycznie dół, a DWN (GPIO6) góra,
-// więc GORA czyta GPIO6, a DOL GPIO5. Lewo i prawo zgadzają się z napisami na module.
-const int pinyPrzyciskow[ILE_PRZYCISKOW] = {6, 5, 7, 15, 16, 21, 47};
+// Joystick siedzi w klapce do góry nogami: pad UP (GPIO39) to fizycznie dół, a DWN (GPIO38) góra,
+// więc GORA czyta GPIO38, a DOL GPIO39. Lewo i prawo zgadzają się z napisami na module.
+// Wszystkie piny są w jednej listwie ESP (po obróceniu ESP anteną w dół: lewa listwa).
+// MID musi być na pinie RTC (0-21), bo budzi ze snu - stąd 21; 38-42 nie umieją budzić.
+const int pinyPrzyciskow[ILE_PRZYCISKOW] = {38, 39, 40, 41, 21, 42, 47};
 const char* nazwyPrzyciskow[ILE_PRZYCISKOW] = {"UP", "DWN", "LFT", "RHT", "MID", "SET", "RST"};
 bool byloWcisniete[ILE_PRZYCISKOW];
 unsigned long wcisnietyOd[ILE_PRZYCISKOW];  // 0 = wciśnięcia nie widzieliśmy (np. trzymany przy starcie)
 unsigned long ostatniaAktywnosc = 0;
+const unsigned long POWTARZAJ_PO = 600;  // ms trzymania, po których przycisk zaczyna się powtarzać
+int powtorzen = 0;                       // ile razy powtórzył się trzymany przycisk
+bool powtarzanie = false;                // true w trakcie powtórzenia (bez pełnego odświeżania)
+
+// --- podświetlenie (pasek diod przez tranzystor AO3400, PWM na GPIO13) ---
+const int PIN_SWIATLA = 13;
+const unsigned long PRZYTRZYMAJ_SWIATLO = 800;  // ms przytrzymania RST, żeby zmienić podświetlenie
+const int ILE_JASNOSCI = 4;
+const uint8_t JASNOSCI[ILE_JASNOSCI] = {0, 25, 50, 100};  // % jasności (tak, jak widzi oko)
+int jasnosc = 0;  // indeks w JASNOSCI, zapamiętywany
 
 // --- usypianie ---
 const unsigned long DLUGIE_WCISNIECIE = 1500;          // ms przytrzymania MID, żeby uśpić
@@ -76,7 +94,7 @@ const int PELNE_ODSWIEZENIE_CO = 20; // co ile stron pełne odświeżenie
 // znaczniki z przygotuj_ksiazke.py (i ze strony w trybie WiFi)
 // T_ZWYKLY to wers wiersza, T_AKAPIT to akapit prozy (wcięty i wyjustowany)
 const char T_ZWYKLY = 0, T_KSIEGA = 1, T_PODTYTUL = 2, T_STRESZCZENIE = 3, T_TYTUL = 4, T_SRODEK = 5,
-           T_AKAPIT = 6;
+           T_AKAPIT = 6, T_TABELA = 7;
 
 // --- książki w pamięci flash ---
 // pierwsza linia pliku: #CZYTNIK|tytuł|autor, dalej tekst ze znacznikami
@@ -93,6 +111,7 @@ std::vector<Ksiazka> ksiazki;
 // co jest na ekranie
 enum Ekran { CZYTANIE, MENU, WIFI, SPIS };
 Ekran ekran = MENU;
+Ekran ekranWcisniecia = MENU;  // ekran w chwili wciśnięcia: powtarzanie działa tylko na nim
 
 // otwarta książka
 int otwarta = -1;          // numer w 'ksiazki', -1 = żadna nie jest wczytana
@@ -124,6 +143,29 @@ const uint8_t* const CZCIONKI_TEKSTU[] = {u8g2_font_ncenR10_te, u8g2_font_ncenR1
 const char* NAZWY_ROZMIAROW[] = {"mała", "średnia", "duża", "bardzo duża"};
 const int ILE_ROZMIAROW = 4;
 int rozmiar = 1;
+
+// --- tabele (strona w poziomie) ---
+// Linie tabeli przygotowuje tools/przygotuj_ksiazke.py (_tabela_bokiem), on też układa kolumny:
+//   \007@C|N|x:sz,x:sz,...|LRR...|podpis   C czcionka (0..2), N wierszy nagłówka, kolumny
+//                                           (lewa krawędź, szerokość), wyrównanie, podpis
+//   \007komórka\tkomórka\t...               wiersz; \017 = ciąg dalszy komórki z lewej (colspan),
+//                                           \013 = nowa linia w komórce (też w podpisie)
+// Tabela zaczyna się od nowej strony i jest rysowana bokiem (czytnik obraca się w poziom).
+// Długa tabela ciągnie się na kolejnych stronach, nagłówek powtarza się na każdej.
+const int ROTACJA_TABELI = 0;  // 0 albo 2 - w którą stronę obracać czytnik przy tabelach
+const int TAB_MARGINES = 20;   // jak TAB_MARGINES w przygotuj_ksiazke.py
+const int TAB_GORA = 28;       // górny margines strony z tabelą
+const int TAB_ODSTEP_WIERSZY = 5;
+const int MAX_KOLUMN = 16;
+const uint8_t* const CZCIONKI_TABEL[] = {u8g2_font_ncenR08_te, u8g2_font_ncenR10_te,
+                                         u8g2_font_ncenR12_te};
+struct Tabela {
+  int czcionka, naglowek, kolumn;
+  int x[MAX_KOLUMN], sz[MAX_KOLUMN];
+  char wyrownanie[MAX_KOLUMN];
+  uint32_t podpisOd, podpisDo;  // podpis (miejsce w tekście)
+  uint32_t pierwszyWiersz;      // linia za "@"
+};
 
 // --- czytanie tekstu z pliku ---
 // Cała książka nie mieści się w RAM, więc tekst jest czytany kawałkami (blokami),
@@ -359,6 +401,162 @@ void skroc(char* s, int szer) {
   }
 }
 
+// początek następnej linii za tą, w której jest 'q'
+uint32_t nastepnaLiniaOd(uint32_t q) {
+  while (q < DLUGOSC && znak(q) != '\n') q++;
+  return q < DLUGOSC ? q + 1 : DLUGOSC;
+}
+
+// czyta linię "\007@..." tabeli zaczynającą się w 'at'
+bool czytajTabele(uint32_t at, Tabela& t) {
+  uint32_t q = at + 2;
+  auto liczba = [&]() {
+    int v = 0;
+    while (znak(q) >= '0' && znak(q) <= '9') v = v * 10 + (znak(q++) - '0');
+    return v;
+  };
+  t.czcionka = constrain(liczba(), 0, 2);
+  q++;
+  t.naglowek = liczba();
+  q++;
+  t.kolumn = 0;
+  while (q < DLUGOSC && znak(q) != '|' && znak(q) != '\n') {
+    int x = liczba();
+    q++;  // ':'
+    int sz = liczba();
+    if (t.kolumn < MAX_KOLUMN) {
+      t.x[t.kolumn] = x;
+      t.sz[t.kolumn] = sz;
+      t.wyrownanie[t.kolumn] = 'L';
+      t.kolumn++;
+    }
+    if (znak(q) == ',') q++;
+  }
+  q++;
+  for (int k = 0; q < DLUGOSC && znak(q) != '|' && znak(q) != '\n'; q++, k++) {
+    if (k < MAX_KOLUMN) t.wyrownanie[k] = znak(q);
+  }
+  q++;
+  t.podpisOd = q;
+  while (q < DLUGOSC && znak(q) != '\n') q++;
+  t.podpisDo = q;
+  t.pierwszyWiersz = q + 1;
+  return t.kolumn > 0;
+}
+
+// wysokość wiersza tabeli (najwięcej linii w jednej komórce)
+int wysokoscWiersza(uint32_t w, int wysLinii) {
+  int linie = 1, najwiecej = 1;
+  for (uint32_t q = w + 1; q < DLUGOSC && znak(q) != '\n'; q++) {
+    if (znak(q) == '\t') linie = 1;
+    else if (znak(q) == '\013') najwiecej = max(najwiecej, ++linie);
+  }
+  return najwiecej * wysLinii + TAB_ODSTEP_WIERSZY;
+}
+
+// rysuje wiersz tabeli z linii 'w', górna krawędź na wysokości 'y'
+void rysujWiersz(const Tabela& t, uint32_t w, int y, int wznios, int wysLinii, bool naglowek) {
+  uint32_t koniec = nastepnaLiniaOd(w) - 1;
+  if (koniec < DLUGOSC && znak(koniec) != '\n') koniec++;  // ostatnia linia pliku bez '\n'
+  uint32_t od[MAX_KOLUMN], doo[MAX_KOLUMN];
+  int n = 0;
+  uint32_t poczatek = w + 1;
+  for (uint32_t q = w + 1; ; q++) {
+    if (q >= koniec || znak(q) == '\t') {
+      if (n < MAX_KOLUMN) { od[n] = poczatek; doo[n] = q; n++; }
+      poczatek = q + 1;
+      if (q >= koniec) break;
+    }
+  }
+  auto ciagDalszy = [&](int k) { return doo[k] == od[k] + 1 && znak(od[k]) == '\017'; };
+  n = min(n, t.kolumn);
+  for (int k = 0; k < n; k++) {
+    if (ciagDalszy(k)) continue;
+    int ost = k;
+    while (ost + 1 < n && ciagDalszy(ost + 1)) ost++;
+    int x = t.x[k], szer = t.x[ost] + t.sz[ost] - t.x[k];
+    int linia = 0;
+    for (uint32_t a = od[k]; a <= doo[k]; ) {
+      uint32_t b = a;
+      while (b < doo[k] && znak(b) != '\013') b++;
+      const char* tekst = wytnij(a, b);
+      int tw = u8g2Fonts.getUTF8Width(tekst);
+      int xx = x;                                          // do lewej
+      if (naglowek && k > 0) xx = x + (szer - tw) / 2;     // nagłówek na środku kolumny
+      else if (!naglowek && ost == k && t.wyrownanie[k] == 'R') xx = x + szer - tw;  // liczby
+      u8g2Fonts.drawUTF8(xx, y + wznios + linia * wysLinii, tekst);
+      linia++;
+      a = b + 1;
+    }
+  }
+}
+
+// Układa (i gdy rysuj == true rysuje) stronę z tabelą zaczynającą się od linii 'start':
+// linii "@" albo wiersza danych, gdy to dalszy ciąg tabeli. Zwraca początek następnej strony.
+uint32_t ulozTabele(uint32_t start, bool rysuj) {
+  uint32_t at = start;  // linia "@" tej tabeli
+  while (at > 0 && znak(at + 1) != '@') {
+    uint32_t q = at - 1;  // '\n' poprzedniej linii
+    while (q > 0 && znak(q - 1) != '\n') q--;
+    if (znak(q) != T_TABELA) break;
+    at = q;
+  }
+  Tabela t;
+  if (znak(at + 1) != '@' || !czytajTabele(at, t)) return nastepnaLiniaOd(start);  // uszkodzona
+
+  int H = min(display.width(), display.height());  // w poziomie (przy liczeniu stron ekran stoi)
+  int y = TAB_GORA;
+  ustawFont(u8g2_font_ncenB12_te);
+  int wzniosPodpisu = u8g2Fonts.getFontAscent();
+  int wysPodpisu = wzniosPodpisu - u8g2Fonts.getFontDescent() + 4;
+  for (uint32_t a = t.podpisOd; a < t.podpisDo; ) {
+    uint32_t b = a;
+    while (b < t.podpisDo && znak(b) != '\013') b++;
+    if (rysuj) u8g2Fonts.drawUTF8(TAB_MARGINES, y + wzniosPodpisu, wytnij(a, b));
+    y += wysPodpisu;
+    a = b + 1;
+  }
+  if (t.podpisDo > t.podpisOd) y += 6;
+
+  ustawFont(CZCIONKI_TABEL[t.czcionka]);
+  int wznios = u8g2Fonts.getFontAscent();
+  int wysLinii = wznios - u8g2Fonts.getFontDescent() + 2;
+  int lewo = t.x[0], prawo = t.x[t.kolumn - 1] + t.sz[t.kolumn - 1];
+  if (rysuj) display.drawLine(lewo, y, prawo, y, GxEPD_BLACK);
+  y += 5;
+
+  uint32_t w = t.pierwszyWiersz;
+  for (int r = 0; r < t.naglowek && w < DLUGOSC && znak(w) == T_TABELA; r++) {
+    int wys = wysokoscWiersza(w, wysLinii);
+    if (rysuj) rysujWiersz(t, w, y, wznios, wysLinii, true);
+    y += wys;
+    w = nastepnaLiniaOd(w);
+  }
+  if (rysuj) display.drawLine(lewo, y - 2, prawo, y - 2, GxEPD_BLACK);
+  y += 3;
+  if (start > w) w = start;  // dalszy ciąg tabeli z poprzedniej strony
+
+  int dol = H - MIEJSCE_NA_STOPKE;
+  bool pierwszy = true;
+  while (w < DLUGOSC && znak(w) == T_TABELA) {
+    int wys = wysokoscWiersza(w, wysLinii);
+    if (y + wys > dol && !pierwszy) return w;
+    if (rysuj) rysujWiersz(t, w, y, wznios, wysLinii, false);
+    y += wys;
+    pierwszy = false;
+    w = nastepnaLiniaOd(w);
+  }
+  if (rysuj) display.drawLine(lewo, y - 2, prawo, y - 2, GxEPD_BLACK);
+  return w;
+}
+
+// czy strona to tabela (rysowana w poziomie)
+bool stronaTabeli(int strona) {
+  uint32_t p = strony[strona];
+  while (p < DLUGOSC && znak(p) == '\n') p++;
+  return znak(p) == T_TABELA;
+}
+
 // Układa jedną stronę zaczynając od miejsca 'start' w tekście.
 // Gdy rysuj == true, także ją rysuje. Zwraca miejsce, od którego zaczyna się następna strona.
 uint32_t ulozStrone(uint32_t start, bool rysuj) {
@@ -373,6 +571,12 @@ uint32_t ulozStrone(uint32_t start, bool rysuj) {
     while (koniecLinii < DLUGOSC && znak(koniecLinii) != '\n') koniecLinii++;
     uint32_t nastepnaLinia = koniecLinii < DLUGOSC ? koniecLinii + 1 : DLUGOSC;
 
+    // tabela: zawsze od nowej strony, rysowana w poziomie
+    if (znak(poczatekLinii) == T_TABELA) {
+      if (!pierwszaNaStronie) return poczatekLinii;
+      return ulozTabele(poczatekLinii, rysuj);
+    }
+
     char z = znak(poczatekLinii);
     char typ = (z >= T_KSIEGA && z <= T_AKAPIT) ? z : T_ZWYKLY;
     uint32_t tresc = poczatekLinii + (typ ? 1 : 0);
@@ -382,8 +586,8 @@ uint32_t ulozStrone(uint32_t start, bool rysuj) {
     uint32_t powrot = kontynuacja ? p : poczatekLinii;
     if (!kontynuacja) p = tresc;
 
-    // każdy rozdział od nowej strony
-    if (typ == T_KSIEGA && !pierwszaNaStronie) return powrot;
+    // każdy rozdział od nowej strony (ale dalsza część zawiniętego, długiego tytułu - na tej samej)
+    if (typ == T_KSIEGA && !pierwszaNaStronie && !kontynuacja) return powrot;
 
     // pusta linia = odstęp (na górze strony pomijany)
     if (koniecLinii == tresc) {
@@ -525,10 +729,14 @@ void przeniesStareZakladki() {
 // --- rysowanie ---
 
 void rysujStrone(int strona) {
+  bool tabela = stronaTabeli(strona);
+  if (tabela) display.setRotation(ROTACJA_TABELI);  // stopka też w poziomie
   ulozStrone(strony[strona], true);
+  if (strona > 0) rysujStopkeStrony(strona);         // strona tytułowa bez stopki
+  if (tabela) display.setRotation(1);
+}
 
-  if (strona == 0) return;  // strona tytułowa bez stopki
-
+void rysujStopkeStrony(int strona) {
   int W = display.width();
   int H = display.height();
   display.drawLine(MARGINES, H - 42, W - MARGINES_PRAWY, H - 42, GxEPD_BLACK);
@@ -696,7 +904,8 @@ void rysujMenu() {
 }
 
 void odswiez(bool pelne) {
-  if (pelne || odswiezenOdPelnego >= PELNE_ODSWIEZENIE_CO) {
+  // przy trzymaniu przycisku pełne odświeżenie (mignięcie) czeka, aż się go puści
+  if (pelne || (odswiezenOdPelnego >= PELNE_ODSWIEZENIE_CO && !powtarzanie)) {
     display.setFullWindow();
     odswiezenOdPelnego = 0;
   } else {
@@ -767,6 +976,21 @@ int stronaZMiejscem(uint32_t miejsce) {
   int s = 0;
   while (s < (int)strony.size() - 1 && strony[s + 1] <= miejsce) s++;
   return s;
+}
+
+// Oko odbiera jasność nieliniowo, więc wypełnienie PWM to (jasność)^2,2:
+// 25% wygląda na ćwierć jasności, a nie prawie na pełną.
+void ustawSwiatlo(int procent) {
+  float f = powf(procent / 100.0f, 2.2f);
+  ledcWrite(PIN_SWIATLA, (uint32_t)(f * 1023 + 0.5f));
+}
+
+// przytrzymane RST: wył. -> 25% -> 50% -> 100% -> wył. (bez odświeżania ekranu)
+void zmienSwiatlo() {
+  jasnosc = (jasnosc + 1) % ILE_JASNOSCI;
+  pamiec.putInt("swiatlo", jasnosc);
+  ustawSwiatlo(JASNOSCI[jasnosc]);
+  Serial.printf("Podswietlenie: %d%%\n", JASNOSCI[jasnosc]);
 }
 
 void zmienCzcionke() {
@@ -879,6 +1103,37 @@ void wcisnieto(int przycisk) {
   }
 }
 
+// przesuwa kursor listy bez zawijania (przy trzymaniu nie przeskakuje z końca na początek)
+void przesunKursor(int& kursor, int o, int ile) {
+  int nowy = constrain(kursor + o, 0, ile - 1);
+  if (nowy == kursor) return;
+  kursor = nowy;
+  odswiez(false);
+}
+
+// kolejne powtórzenie trzymanego przycisku
+void powtorz(int przycisk) {
+  powtorzen++;
+  powtarzanie = true;
+  int o = przycisk == DOL ? 1 : -1;
+  bool goraDol = przycisk == GORA || przycisk == DOL;
+  switch (ekran) {
+    case MENU:
+      if (goraDol) przesunKursor(wybrana, o, ksiazki.size() + 1);
+      break;
+    case SPIS:
+      if (goraDol) przesunKursor(wybranyRozdzial, o, ksiegi.size());
+      break;
+    case CZYTANIE:
+      if (goraDol) idzDo(obecna + o * (powtorzen <= 3 ? 1 : powtorzen <= 8 ? 5 : 10));
+      else if (przycisk == LEWO || przycisk == PRAWO) wcisnietoWKsiazce(przycisk);
+      break;
+    default:
+      break;
+  }
+  powtarzanie = false;
+}
+
 // Czyści ekran na biało (żeby obraz nie zostawał na nim długo bez odświeżania)
 // i usypia czytnik. Miejsce w książce jest już zapisane. MID budzi.
 void uspij() {
@@ -896,6 +1151,7 @@ void uspij() {
 
 // głęboki sen, z którego budzi tylko MID (ekran zostaje taki, jaki jest)
 void zasnij() {
+  ustawSwiatlo(0);  // w czasie snu bramkę tranzystora trzyma przy GND rezystor 100k
   gpio_num_t pin = (gpio_num_t)pinyPrzyciskow[SRODEK];
   rtc_gpio_pullup_en(pin);
   rtc_gpio_pulldown_dis(pin);
@@ -943,6 +1199,10 @@ void setup() {
   otwartyPlik = pamiec.getString("ostatniPlik", "");
   wczytajListe();
 
+  ledcAttach(PIN_SWIATLA, 20000, 10);  // 20 kHz: bez migotania i bez piszczenia, 10 bitów
+  jasnosc = constrain(pamiec.getInt("swiatlo", 0), 0, ILE_JASNOSCI - 1);
+  ustawSwiatlo(JASNOSCI[jasnosc]);
+
   int o = indeksPliku(otwartyPlik);
   if (o >= 0) otworz(o);
   else pokazMenu();
@@ -956,12 +1216,29 @@ void loop() {
     if (wcisniete && !byloWcisniete[i]) {
       wcisnietyOd[i] = millis();
       ostatniaAktywnosc = millis();
-      if (i != SRODEK) wcisnieto(i);  // MID działa dopiero po puszczeniu (krótko/długo)
+      powtorzen = 0;
+      ekranWcisniecia = ekran;
+      if (i != SRODEK && i != RST_) wcisnieto(i);  // MID i RST działają po puszczeniu (krótko/długo)
+    } else if (wcisniete && i <= PRAWO && wcisnietyOd[i] && ekran == ekranWcisniecia &&
+               millis() - wcisnietyOd[i] >= POWTARZAJ_PO) {
+      // trzymany kierunek: powtarzaj (tempo wyznacza samo rysowanie ekranu). Warunek ekranu:
+      // RHT, które w menu otworzyło książkę, nie przewija w niej dalej rozdziałów.
+      ostatniaAktywnosc = millis();
+      powtorz(i);
     }
     if (i == SRODEK && wcisnietyOd[i]) {
       unsigned long trzymany = millis() - wcisnietyOd[i];
       if (wcisniete && trzymany >= DLUGIE_WCISNIECIE) uspij();
       if (!wcisniete) {
+        wcisnietyOd[i] = 0;
+        wcisnieto(i);
+      }
+    }
+    if (i == RST_ && wcisnietyOd[i]) {
+      if (wcisniete && millis() - wcisnietyOd[i] >= PRZYTRZYMAJ_SWIATLO) {
+        wcisnietyOd[i] = 0;  // po puszczeniu nie zmieniaj już czcionki
+        zmienSwiatlo();
+      } else if (!wcisniete) {
         wcisnietyOd[i] = 0;
         wcisnieto(i);
       }

@@ -55,6 +55,8 @@ Dodanie nowej książki to jedna linia w liście `KSIAZKI` i funkcja zwracająca
 
 Ta sama logika jest też przepisana na JavaScript w stronie czytnika ([`strona.h`](firmware/czytnik/strona.h)), więc zwykły plik TXT można wgrać prosto z telefonu — skrypt w Pythonie lepiej radzi sobie jednak z nietypową strukturą *Pana Tadeusza* i *Trenów*.
 
+Strona przerabia też w przeglądarce pliki **EPUB** i **MOBI** (bez DRM). Rozdziały bierze ze spisu treści książki albo z nagłówków, pomija okładkę, stronę redakcyjną i dopiski wydawcy, rozpoznaje wiersze, zamienia tabele na akapity, a znaki spoza czcionki (cyrylicę, grekę, ligatury) przepisuje literami. Przypisy można dołączyć albo pominąć. Za duża książka dzieli się na części między rozdziałami; części, które się nie zmieściły, można pobrać jako TXT na później.
+
 ### Format pliku książki
 
 Pierwsza linia to nagłówek, dalej tekst, w którym pierwszy bajt linii może być znacznikiem:

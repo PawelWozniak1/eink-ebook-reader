@@ -55,6 +55,8 @@ Adding a new book takes one entry in the `KSIAZKI` list and a function that retu
 
 The same logic is also ported to JavaScript on the reader's web page ([`strona.h`](firmware/czytnik/strona.h)), so a plain TXT file can be uploaded straight from a phone. The Python script handles the unusual structure of *Pan Tadeusz* and *Treny* better.
 
+The page also converts **EPUB** and **MOBI** files (without DRM) in the browser. It takes chapters from the book's table of contents or its headings, skips the cover, the copyright page and publisher notes, detects verse, turns tables into paragraphs and transliterates characters the font lacks (Cyrillic, Greek, ligatures). Footnotes can be kept or dropped. A book too big for the free space is split into parts at chapter boundaries; parts that don't fit can be downloaded as TXT for later.
+
 ### Book file format
 
 The first line is a header. In the text after it, the first byte of each line can be a control marker:

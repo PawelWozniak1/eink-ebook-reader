@@ -158,7 +158,7 @@ class Czytnik:
             if not kontynuacja:
                 p = tresc
 
-            if typ == T_KSIEGA and not pierwsza_na_stronie:
+            if typ == T_KSIEGA and not pierwsza_na_stronie and not kontynuacja:
                 return powrot
 
             if koniec_linii == tresc:  # pusta linia = odstęp
