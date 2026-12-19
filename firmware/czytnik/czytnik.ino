@@ -50,7 +50,7 @@
 GxEPD2_BW<GxEPD2_750_GDEY075T7, GxEPD2_750_GDEY075T7::HEIGHT> display(
   GxEPD2_750_GDEY075T7(/*CS=*/ 8, /*DC=*/ 9, /*RST=*/ 10, /*BUSY=*/ 4)
 );
-const char* WERSJA = "8 (tabele)";  // pokazywana w trybie WiFi i na stronie
+const char* WERSJA = "9 (EPUB i MOBI)";  // pokazywana w trybie WiFi i na stronie
 
 U8G2_FOR_ADAFRUIT_GFX u8g2Fonts;
 Preferences pamiec;
